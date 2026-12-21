@@ -93,7 +93,6 @@ class HomeScreen extends StatelessWidget {
 
   /// Header: logo X + nama aplikasi + tagline + chip Premium + ikon setelan.
   Widget _buildHeader(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

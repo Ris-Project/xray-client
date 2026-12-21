@@ -139,13 +139,11 @@ class ServersScreen extends StatelessWidget {
                               ? scheme.primary
                               : scheme.onSurfaceVariant,
                         ),
+                        // HANYA NAMA: alamat server (contoh:
+                        // "vless @ bakrie.ac.id:443") sengaja disembunyikan
+                        // supaya daftar tampil bersih dan rapi.
                         title: Text(
                           server.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          '${server.protocol} @ ${server.server}:${server.port}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),

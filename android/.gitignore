@@ -1,8 +1,8 @@
-gradle-wrapper.jar
+# NOTE: gradle wrapper (gradlew, gradlew.bat, gradle-wrapper.jar) DISENGAJA
+# di-commit supaya repo self-contained dan build otomatis GitHub Actions
+# selalu berhasil, tidak bergantung pada injeksi wrapper dari flutter tool.
 /.gradle
 /captures/
-/gradlew
-/gradlew.bat
 /local.properties
 GeneratedPluginRegistrant.java
 .cxx/

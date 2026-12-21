@@ -83,15 +83,31 @@ class VpnController extends ChangeNotifier {
       notifyListeners();
     });
     await refreshServers();
-    // PENTING: paksa IPv4-only. Server tunnel (VLESS via CDN) dan banyak
-    // jaringan seluler tidak punya IPv6 yang benar-benar bisa dipakai.
-    // Dengan default `dual`, aplikasi bisa tampak "terhubung" tetapi
-    // trafik menuju alamat IPv6 timeout sehingga terasa tidak bisa
-    // internetan. Mode `ipv4` membuat DNS hanya menjawab IPv4 dan
-    // koneksi IPv6 langsung ditolak, jadi aplikasi langsung pakai IPv4.
+    // ==== TUNING KELAJUAN & PING (target ping < 100 ms, no lag video) ====
+    // Semua aturan di bawah di-set sekali saat aplikasi dibuka:
+    //
+    // 1. PAKSA IPv4 — server tunnel (VLESS via CDN) dan banyak jaringan
+    //    seluler tidak punya IPv6 yang benar-benar bisa dipakai. Dengan
+    //    default `dual`, aplikasi bisa tampak "terhubung" tetapi trafik
+    //    menuju alamat IPv6 timeout sehingga terasa tidak bisa internetan.
+    //    Mode `ipv4` membuat DNS hanya menjawab IPv4 dan koneksi IPv6
+    //    langsung ditolak, jadi aplikasi langsung pakai IPv4.
+    //
+    // 2. DNS TERCEPAT — pakai resolver publik Cloudflare 1.1.1.1 dan
+    //    1.0.0.1 (sama seperti aplikasi referensi). Resolusi nama yang
+    //    cepat mempercepat buka halaman & mulai putar video.
+    //
+    // 3. BLOKIR QUIC (UDP 443 / HTTP-3) — QUIC lewat tunnel VLESS+WS via
+    //    CDN sering berasap/lossy sehingga YouTube & TikTok buffering.
+    //    Diblokir, aplikasi video otomatis memakai HTTP/2 over TCP yang
+    //    jauh lebih stabil melalui tunnel -> streaming halus tanpa lag.
     try {
       await _box.updateRoutingRules(
-        (rules) => rules.copyWith(ipVersion: SingBoxIpVersion.ipv4),
+        (rules) => rules.copyWith(
+          ipVersion: SingBoxIpVersion.ipv4,
+          dnsServers: const ['1.1.1.1', '1.0.0.1'],
+          blockQuic: true,
+        ),
       );
     } catch (_) {
       // Best-effort; jika gagal, default plugin tetap dipakai.
