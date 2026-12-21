@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -24,6 +26,17 @@ class VpnController extends ChangeNotifier {
   /// melakukan import manual.
   static const String defaultServersAsset = 'assets/default_servers.txt';
 
+  /// URL sumber daftar server milik admin (file di repo GitHub).
+  ///
+  /// Saat admin menambah/mengubah link server di file
+  /// `assets/default_servers.txt` pada repo, aplikasi yang SUDAH terpasang
+  /// menarik daftar terbaru dari URL ini — TANPA install ulang APK dan
+  /// TANPA download ulang. Dijalankan otomatis setiap aplikasi dibuka,
+  /// dan manual lewat tombol "Update server" di tab Server.
+  static const String remoteServersUrl =
+      'https://raw.githubusercontent.com/Ris-Project/xray-client/main/'
+      'assets/default_servers.txt';
+
   SingBox get _box => SingBox.instance;
 
   /// Status tunnel saat ini (disconnected / connecting / connected / ...).
@@ -44,6 +57,9 @@ class VpnController extends ChangeNotifier {
   /// true saat ada operasi connect/disconnect yang sedang berjalan.
   bool busy = false;
 
+  /// true saat sedang menarik update daftar server dari admin.
+  bool updatingServers = false;
+
   /// Hasil ping terakhir terhadap server aktif (null = belum diuji).
   SingBoxPingResult? lastPing;
 
@@ -62,6 +78,14 @@ class VpnController extends ChangeNotifier {
     });
     await refreshServers();
     await _ensureDefaultServers();
+    // Update daftar server OTOMATIS dari sumber admin setiap aplikasi
+    // dibuka — admin cukup mengubah file di repo, pengguna tidak perlu
+    // install ulang ataupun download ulang APK.
+    try {
+      await updateServersFromRemote();
+    } catch (_) {
+      // Offline / jaringan gagal — daftar tersimpan tetap dipakai.
+    }
     try {
       settings = await _box.getSettings();
     } on SingBoxException {
@@ -105,6 +129,12 @@ class VpnController extends ChangeNotifier {
   /// mengisi link server.
   Future<String> _loadDefaultServersAsset() async {
     final raw = await rootBundle.loadString(defaultServersAsset);
+    return _filterConfigLines(raw);
+  }
+
+  /// Buang baris komentar (`#`, `//`, `;`) dan baris kosong dari teks
+  /// config. Baris yang tersisa adalah share link siap import.
+  static String _filterConfigLines(String raw) {
     final lines = raw
         .split(RegExp(r'\r\n|\r|\n'))
         .map((line) => line.trim())
@@ -117,6 +147,85 @@ class VpnController extends ChangeNotifier {
         )
         .toList();
     return lines.join('\n');
+  }
+
+  /// Update daftar server OTOMATIS dari sumber admin di [remoteServersUrl].
+  ///
+  /// Hanya MENAMBAH server baru (tidak menghapus profil yang sudah ada di
+  /// perangkat). Mengembalikan jumlah server baru yang berhasil ditambahkan
+  /// (0 = daftar sudah terbaru). Melempar exception jika jaringan gagal.
+  Future<int> updateServersFromRemote() async {
+    if (updatingServers) return 0;
+    updatingServers = true;
+    notifyListeners();
+    try {
+      final content = await _fetchRemoteServers();
+      if (content.isEmpty) return 0;
+
+      var added = 0;
+      final known = servers.map((c) => _configIdentity(c)).toSet();
+      for (final line in content.split('\n')) {
+        final identity = _linkIdentity(line);
+        if (identity == null || known.contains(identity)) continue;
+        try {
+          final imported = await _box.importServerConfigs(line);
+          if (imported.isNotEmpty) {
+            added++;
+            known.add(identity);
+          }
+        } on SingBoxException {
+          // Link tidak valid / format tidak didukung — lewati.
+        }
+      }
+
+      if (added > 0) {
+        await refreshServers();
+        if (activeServer == null && servers.isNotEmpty) {
+          await _box.setActiveServerConfig(servers.first.id);
+          await refreshServers();
+        }
+      }
+      return added;
+    } finally {
+      updatingServers = false;
+      notifyListeners();
+    }
+  }
+
+  /// Unduh teks config terbaru dari sumber admin via HTTPS.
+  Future<String> _fetchRemoteServers() async {
+    final client = HttpClient();
+    try {
+      client.connectionTimeout = const Duration(seconds: 15);
+      final request = await client.getUrl(Uri.parse(remoteServersUrl));
+      final response =
+          await request.close().timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) {
+        throw Exception('Gagal memuat update (HTTP ${response.statusCode})');
+      }
+      final body = await response.transform(utf8.decoder).join();
+      return _filterConfigLines(body);
+    } finally {
+      client.close();
+    }
+  }
+
+  /// Identitas ringkas profil tersimpan: `nama|host|port`.
+  static String _configIdentity(SingBoxServerConfig c) =>
+      '${c.name}|${c.server}|${c.port}';
+
+  /// Identitas ringkas sebuah share link: `nama|host|port`.
+  /// Mengembalikan null jika link tidak dapat diparse.
+  static String? _linkIdentity(String link) {
+    try {
+      final uri = Uri.parse(link.trim());
+      if (uri.host.isEmpty) return null;
+      final name = uri.fragment.isEmpty ? '' : Uri.decodeFull(uri.fragment);
+      final port = uri.port == 0 ? 443 : uri.port;
+      return '$name|${uri.host}|$port';
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Muat ulang daftar server dan server aktif dari penyimpanan plugin.
@@ -183,14 +292,6 @@ class VpnController extends ChangeNotifier {
       await refreshServers();
       notifyListeners();
     }
-  }
-
-  /// Import satu atau banyak share link (vless://, vmess://, trojan://, ss://,
-  /// base64 subscription, URL subscription) dan kembalikan jumlah yang sukses.
-  Future<int> importFromText(String content) async {
-    final imported = await _box.importServerConfigs(content.trim());
-    await refreshServers();
-    return imported.length;
   }
 
   /// Jadikan profil [configId] sebagai server aktif. Mengembalikan false jika

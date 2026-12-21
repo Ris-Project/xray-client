@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Izin internet: untuk trafik tunnel VPN dan untuk update daftar
+         server otomatis dari sumber admin (tanpa install ulang). -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:label="Xray Tunnel"
         android:name="${applicationName}"

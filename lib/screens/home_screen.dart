@@ -355,7 +355,7 @@ class _ActiveServerCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             server == null
-                ? 'Buka tab Server untuk menambahkan config'
+                ? 'Buka tab Server untuk memilih server'
                 : '${server.protocol} @ ${server.server}:${server.port}',
             style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
           ),

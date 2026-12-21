@@ -3,114 +3,41 @@ import 'package:sing_box/sing_box.dart';
 
 import '../services/vpn_controller.dart';
 
-/// Tab daftar server: import share link / subscription, pilih server aktif,
-/// connect cepat, dan hapus profil.
+/// Tab daftar server: daftar otomatis dari admin, tombol "Update server",
+/// pilih server aktif, connect cepat, dan hapus profil.
+///
+/// Import manual sengaja DIHILANGKAN — satu-satunya sumber server adalah
+/// config admin: dibundel di APK saat build dan diperbarui otomatis dari
+/// sumber remote setiap aplikasi dibuka / tombol update ditekan.
 class ServersScreen extends StatelessWidget {
   const ServersScreen({super.key, required this.controller});
 
   final VpnController controller;
 
-  Future<void> _showImportDialog(BuildContext context) async {
-    final fieldController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-    bool importing = false;
-
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Import Server'),
-          content: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Tempel share link (vless://, vmess://, trojan://, ss://, '
-                  'hysteria2://) satu per baris, teks base64, atau URL '
-                  'subscription.',
-                  style: TextStyle(fontSize: 13),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: fieldController,
-                  maxLines: 6,
-                  autofocus: true,
-                  decoration: const InputDecoration(
-                    hintText: 'vless://uuid@1.2.3.4:443?...',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (v) => (v == null || v.trim().isEmpty)
-                      ? 'Isi config terlebih dahulu'
-                      : null,
-                ),
-              ],
-            ),
+  /// Tarik daftar server terbaru dari sumber admin, lalu tampilkan hasilnya.
+  Future<void> _updateFromAdmin(BuildContext context) async {
+    try {
+      final added = await controller.updateServersFromRemote();
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            added > 0
+                ? 'Update berhasil: $added server baru ditambahkan'
+                : 'Daftar server sudah terbaru',
           ),
-          actions: [
-            TextButton(
-              onPressed: importing ? null : () => Navigator.pop(dialogContext),
-              child: const Text('Batal'),
-            ),
-            FilledButton(
-              onPressed: importing
-                  ? null
-                  : () async {
-                      if (!formKey.currentState!.validate()) return;
-                      setDialogState(() => importing = true);
-                      try {
-                        final count = await controller.importFromText(
-                          fieldController.text,
-                        );
-                        if (!dialogContext.mounted) return;
-                        Navigator.pop(dialogContext);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              count > 0
-                                  ? 'Berhasil import $count server'
-                                  : 'Tidak ada server valid yang ditemukan',
-                            ),
-                          ),
-                        );
-                      } on SingBoxConfigException catch (e) {
-                        setDialogState(() => importing = false);
-                        if (!dialogContext.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Config tidak valid: ${e.message}'),
-                          ),
-                        );
-                      } on SingBoxSubscriptionException catch (e) {
-                        setDialogState(() => importing = false);
-                        if (!dialogContext.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('Subscription gagal: ${e.message}'),
-                          ),
-                        );
-                      } on SingBoxException catch (e) {
-                        setDialogState(() => importing = false);
-                        if (!dialogContext.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Import gagal: ${e.message}')),
-                        );
-                      }
-                    },
-              child: importing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Import'),
-            ),
-          ],
         ),
-      ),
-    );
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Gagal memuat update server — periksa koneksi internet',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _confirmDelete(
@@ -150,12 +77,24 @@ class ServersScreen extends StatelessWidget {
         final scheme = Theme.of(context).colorScheme;
         final servers = controller.servers;
         return Scaffold(
-          appBar: AppBar(title: const Text('Server')),
-          floatingActionButton: FloatingActionButton.extended(
-            heroTag: 'import_btn',
-            onPressed: () => _showImportDialog(context),
-            icon: const Icon(Icons.add),
-            label: const Text('Import'),
+          appBar: AppBar(
+            title: const Text('Server'),
+            actions: [
+              TextButton.icon(
+                onPressed: controller.updatingServers
+                    ? null
+                    : () => _updateFromAdmin(context),
+                icon: controller.updatingServers
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.sync, size: 18),
+                label: const Text('Update server'),
+              ),
+              const SizedBox(width: 4),
+            ],
           ),
           body: servers.isEmpty
               ? Center(
@@ -171,9 +110,9 @@ class ServersScreen extends StatelessWidget {
                       const Text('Belum ada server'),
                       const SizedBox(height: 4),
                       Text(
-                        'Server bawaan dari admin otomatis muncul di sini.\n'
-                        'Jika masih kosong, tekan Import lalu tempel\n'
-                        'share link vless:// yang diberikan admin.',
+                        'Server dari admin otomatis muncul di sini.\n'
+                        'Tekan tombol "Update server" di atas untuk\n'
+                        'menarik daftar terbaru, atau buka ulang aplikasi.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: scheme.onSurfaceVariant,
@@ -184,14 +123,14 @@ class ServersScreen extends StatelessWidget {
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
                   itemCount: servers.length,
                   itemBuilder: (context, index) {
                     final server = servers[index];
                     final isActive = controller.activeServer?.id == server.id;
                     return Card(
                       color: isActive
-                          ? scheme.primaryContainer.withValues(alpha: 0.3)
+                          ? scheme.primaryContainer.withValues(alpha: 0.4)
                           : null,
                       child: ListTile(
                         leading: Icon(
