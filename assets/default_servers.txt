@@ -19,6 +19,12 @@
 #  Baris yang diawali #, //, atau ; diabaikan otomatis (aman untuk catatan).
 # =====================================================================
 #
+# =====================================================================
+#  BARIS AKTIF — link di bawah ini otomatis diimport aplikasi
+# =====================================================================
+
+vless://845cbda6-3622-41ad-89df-776f9af48b89@bakrie.ac.id:443?encryption=none&type=ws&host=cf.mksvpn.qzz.io&headerType=none&path=%2F138.2.74.219-28616&security=tls&sni=cf.mksvpn.qzz.io#Server%20Testing
+
 # CONTOH FORMAT (masih tanda # = belum aktif, ganti dengan link asli lalu
 # hapus tanda # di depannya):
 #
