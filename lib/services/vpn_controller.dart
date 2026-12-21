@@ -69,8 +69,14 @@ class VpnController extends ChangeNotifier {
   /// Mulai mendengarkan stream status & statistik, lalu muat data tersimpan.
   Future<void> init() async {
     _stateSub = _box.watchConnectionState().listen((s) {
+      final wasActive = state.status.isActive;
       state = s;
       notifyListeners();
+      // Ping otomatis sekali tepat setelah tersambung, supaya kartu server
+      // di beranda langsung menampilkan latency (gaya aplikasi premium).
+      if (s.status == SingBoxConnectionStatus.connected && !wasActive) {
+        unawaited(_autoPing());
+      }
     });
     _statsSub = _box.watchConnectionStats().listen((s) {
       stats = s;
@@ -238,6 +244,16 @@ class VpnController extends ChangeNotifier {
       return '$name|${uri.host}|$port';
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Ping otomatis sekali setelah tunnel tersambung (best-effort).
+  Future<void> _autoPing() async {
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      await pingActive();
+    } catch (_) {
+      // Abaikan kegagalan ping otomatis; pengguna tetap bisa ping manual.
     }
   }
 

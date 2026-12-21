@@ -3,17 +3,17 @@ import 'package:sing_box/sing_box.dart';
 
 import '../services/format.dart';
 import '../services/vpn_controller.dart';
-import '../widgets/status_theme.dart';
+import '../widgets/glass_card.dart';
 
-/// Tab beranda gaya NetMod: status koneksi, tombol connect besar di tengah,
-/// statistik kecepatan live, dan kartu server aktif.
+/// Tab beranda gaya "Xray Tunneling": background peta dunia transparan,
+/// tombol power besar dengan glow di tengah, kartu server + ping,
+/// tiga kartu statistik, dan tombol Connect/Disconnect biru.
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.controller, this.onOpenServers});
 
   final VpnController controller;
 
-  /// Dipanggil saat pengguna mengetuk kartu server aktif (pindah ke tab
-  /// Server).
+  /// Dipanggil saat kartu server / ikon pengaturan dituk (pindah tab).
   final VoidCallback? onOpenServers;
 
   @override
@@ -24,82 +24,58 @@ class HomeScreen extends StatelessWidget {
         final state = controller.state;
         final stats = controller.stats;
         final scheme = Theme.of(context).colorScheme;
-        final statusStyle = statusTheme(context, state.status);
         final connected = state.status == SingBoxConnectionStatus.connected;
 
         return SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 130),
             children: [
-              // ---------- Header aplikasi ----------
+              _buildHeader(context),
+              const SizedBox(height: 24),
+              _ConnectButton(controller: controller, connected: connected),
+              const SizedBox(height: 20),
+              _ServerInfoCard(
+                controller: controller,
+                connected: connected,
+                onOpenServers: onOpenServers,
+              ),
+              const SizedBox(height: 12),
               Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: 0.16),
-                      shape: BoxShape.circle,
+                  Expanded(
+                    child: _MiniStat(
+                      icon: Icons.north,
+                      iconColor: const Color(0xFF38BDF8),
+                      label: 'Upload',
+                      value: formatSpeed(stats.uploadSpeed),
                     ),
-                    child: Icon(Icons.shield, color: scheme.primary, size: 24),
                   ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Xray Tunnel',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _MiniStat(
+                      icon: Icons.south,
+                      iconColor: const Color(0xFF22C55E),
+                      label: 'Download',
+                      value: formatSpeed(stats.downloadSpeed),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _MiniStat(
+                      icon: Icons.donut_small,
+                      iconColor: const Color(0xFFA855F7),
+                      label: 'Total',
+                      value: formatBytes(
+                        stats.downloadTotal + stats.uploadTotal,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 20),
-
-              // ---------- Pil status ----------
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHigh,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(
-                      color: statusStyle.color.withValues(alpha: 0.45),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(statusStyle.icon, size: 18, color: statusStyle.color),
-                      const SizedBox(width: 8),
-                      Text(
-                        statusStyle.label,
-                        style: TextStyle(
-                          color: statusStyle.color,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (connected && state.startedAt != null) ...[
-                const SizedBox(height: 8),
-                Center(
-                  child: Text(
-                    'Durasi sesi: ${formatDuration(state.duration)}',
-                    style: TextStyle(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-              ],
+              const SizedBox(height: 22),
+              _ConnectPillButton(controller: controller, connected: connected),
               if (state.error != null) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Center(
                   child: Text(
                     state.error!,
@@ -108,87 +84,156 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: 28),
-
-              // ---------- Tombol connect / disconnect besar ----------
-              _ConnectButton(controller: controller, connected: connected),
-              const SizedBox(height: 10),
-              Center(
-                child: Text(
-                  connected
-                      ? 'Ketuk untuk memutus'
-                      : 'Ketuk untuk menyambungkan',
-                  style: TextStyle(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-
-              // ---------- Kecepatan live ----------
-              Row(
-                children: [
-                  Expanded(
-                    child: _SpeedTile(
-                      icon: Icons.south,
-                      label: 'Unduh',
-                      value: formatSpeed(stats.downloadSpeed),
-                      color: const Color(0xFF60A5FA),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _SpeedTile(
-                      icon: Icons.north,
-                      label: 'Unggah',
-                      value: formatSpeed(stats.uploadSpeed),
-                      color: const Color(0xFF4ADE80),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Center(
-                child: Text(
-                  'Total: ${formatBytes(stats.downloadTotal)} '
-                  'unduh • ${formatBytes(stats.uploadTotal)} unggah',
-                  style: TextStyle(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // ---------- Kartu server aktif ----------
-              _ActiveServerCard(
-                controller: controller,
-                connected: connected,
-                onOpenServers: onOpenServers,
-              ),
-              const SizedBox(height: 20),
-
-              // ---------- Kredit developer ----------
-              Center(
-                child: Text(
-                  'Dikembangkan oleh RiswanTSM',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
             ],
           ),
         );
       },
     );
   }
+
+  /// Header: logo X + nama aplikasi + tagline + chip Premium + ikon setelan.
+  Widget _buildHeader(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const _XLogo(),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: 'Xray\n'),
+                    TextSpan(
+                      text: 'Tunneling',
+                      style: TextStyle(
+                        color: Color(0xFF3FC1FF),
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                  style: TextStyle(
+                    fontSize: 21,
+                    height: 1.05,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Fast · Secure · Stable',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.white.withValues(alpha: 0.75),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        // Chip Premium (hiasan).
+        InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Versi Premium — hubungi admin: RiswanTSM',
+                ),
+              ),
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFD54F).withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: const Color(0xFFFFC53D).withValues(alpha: 0.6),
+              ),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.workspace_premium, size: 16, color: Color(0xFFFFD54F)),
+                SizedBox(width: 6),
+                Text(
+                  'Premium',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFFFD54F),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        // Ikon setelan -> pindah ke tab About.
+        IconButton(
+          tooltip: 'Setelan',
+          onPressed: onOpenServers,
+          icon: const Icon(Icons.settings_outlined, color: Colors.white),
+        ),
+      ],
+    );
+  }
 }
 
-/// Tombol bulat besar gaya NetMod: merah saat terputus, hijau saat
-/// terhubung, dengan ring spinner saat operasi berjalan.
+/// Logo "X" dari dua batang gradien biru yang dirotasi.
+class _XLogo extends StatelessWidget {
+  const _XLogo();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 52,
+      height: 52,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Transform.rotate(
+            angle: 0.62,
+            child: Container(
+              width: 12,
+              height: 56,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(6),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF7CC6FF), Color(0xFF2E9BFF)],
+                ),
+              ),
+            ),
+          ),
+          Transform.rotate(
+            angle: -0.62,
+            child: Container(
+              width: 12,
+              height: 56,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(6),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF2E9BFF), Color(0xFF0B5ED7)],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tombol power bulat besar dengan glow biru, status, dan timer sesi.
 ///
 /// Tombol TIDAK hilang saat busy — hanya dinonaktifkan — supaya selalu bisa
 /// diketuk untuk memutus koneksi.
@@ -198,31 +243,53 @@ class _ConnectButton extends StatelessWidget {
   final VpnController controller;
   final bool connected;
 
+  String _fmtClock(Duration d) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.inHours)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final accent = connected ? const Color(0xFF22C55E) : const Color(0xFFE53935);
+    final state = controller.state;
+    final glow = connected
+        ? const Color(0xFF38BDF8)
+        : const Color(0xFF2E9BFF).withValues(alpha: 0.65);
     return Center(
       child: SizedBox(
-        width: 208,
-        height: 208,
+        width: 252,
+        height: 252,
         child: Stack(
           alignment: Alignment.center,
           children: [
-            // Cincin luar dekoratif.
+            // Cincin glow terluar.
             Container(
-              width: 208,
-              height: 208,
+              width: 252,
+              height: 252,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: accent.withValues(alpha: 0.35)),
-                color: accent.withValues(alpha: 0.06),
+                color: const Color(0xFF2E9BFF).withValues(alpha: 0.05),
+                border: Border.all(
+                  color: const Color(0xFF3FC1FF).withValues(alpha: 0.22),
+                ),
               ),
             ),
-            // Bintik ring berputar saat ada operasi.
+            // Cincin kedua.
+            Container(
+              width: 214,
+              height: 214,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(0xFF3FC1FF).withValues(alpha: 0.45),
+                  width: 1.5,
+                ),
+              ),
+            ),
+            // Ring berputar saat operasi berjalan.
             if (controller.busy)
               const SizedBox(
-                width: 208,
-                height: 208,
+                width: 252,
+                height: 252,
                 child: CircularProgressIndicator(strokeWidth: 4),
               ),
             // Tombol utama.
@@ -232,30 +299,72 @@ class _ConnectButton extends StatelessWidget {
                 customBorder: const CircleBorder(),
                 onTap: controller.busy ? null : () => controller.toggle(),
                 child: Container(
-                  width: 148,
-                  height: 148,
+                  width: 182,
+                  height: 182,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        accent.withValues(alpha: 0.85),
-                        accent,
-                      ],
-                    ),
+                    color: const Color(0xFF071B3D),
+                    border: Border.all(color: glow, width: 4),
                     boxShadow: [
                       BoxShadow(
-                        color: accent.withValues(alpha: 0.35),
-                        blurRadius: 28,
-                        spreadRadius: 2,
+                        color: glow.withValues(alpha: 0.55),
+                        blurRadius: 42,
+                        spreadRadius: 4,
                       ),
                     ],
                   ),
-                  child: Icon(
-                    connected ? Icons.power_settings_new : Icons.bolt,
-                    size: 60,
-                    color: Colors.white,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.power_settings_new,
+                        size: 52,
+                        color: connected ? const Color(0xFF7CD4FF) : Colors.white,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        connected ? 'Connected' : 'Disconnected',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: connected
+                              ? const Color(0xFF16A34A)
+                              : Colors.white.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              connected ? Icons.schedule : Icons.offline_bolt,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              connected && state.startedAt != null
+                                  ? _fmtClock(state.duration)
+                                  : '00:00:00',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -267,65 +376,9 @@ class _ConnectButton extends StatelessWidget {
   }
 }
 
-/// Kartu kecepatan ringkas (unduh / unggah).
-class _SpeedTile extends StatelessWidget {
-  const _SpeedTile({
-    required this.icon,
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 16, color: color),
-              const SizedBox(width: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Kartu server aktif gaya NetMod: nama server + alamat + tombol ping.
-/// Diketuk untuk membuka tab Server.
-class _ActiveServerCard extends StatelessWidget {
-  const _ActiveServerCard({
+/// Kartu server aktif: ikon server + nama + protokol · port, dan ping.
+class _ServerInfoCard extends StatelessWidget {
+  const _ServerInfoCard({
     required this.controller,
     required this.connected,
     this.onOpenServers,
@@ -337,57 +390,252 @@ class _ActiveServerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final server = controller.activeServer;
-    return Card(
-      child: ListTile(
-        onTap: onOpenServers,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: Icon(Icons.dns, color: scheme.primary),
-        title: Text(
-          server?.name ?? 'Belum ada server dipilih',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
-          ),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 2),
-            Text(
-              server == null
-                  ? 'Ketuk untuk memilih server'
-                  : '${server.protocol} @ ${server.server}:${server.port}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
-            ),
-            if (controller.lastPing != null) ...[
-              const SizedBox(height: 2),
-              Text(
-                controller.lastPing!.success
-                    ? 'Latency: ${formatLatency(controller.lastPing!.ping)}'
-                    : 'Ping gagal: ${controller.lastPing!.errorMessage ?? "tidak diketahui"}',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: controller.lastPing!.success
-                      ? const Color(0xFF4ADE80)
-                      : scheme.error,
+    final ping = controller.lastPing;
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      onTap: onOpenServers,
+      child: Row(
+        children: [
+          // Ikon server + badge centang hijau.
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF2E9BFF), Color(0xFF0B5ED7)],
+                  ),
+                ),
+                child: const Icon(Icons.dns, color: Colors.white, size: 26),
+              ),
+              Positioned(
+                right: -4,
+                bottom: -4,
+                child: Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF071B3D),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    connected ? Icons.check_circle : Icons.radio_button_off,
+                    size: 18,
+                    color: connected
+                        ? const Color(0xFF22C55E)
+                        : Colors.white38,
+                  ),
                 ),
               ),
             ],
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Server',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Colors.white.withValues(alpha: 0.65),
+                  ),
+                ),
+                Text(
+                  server?.name ?? 'Belum ada server',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+                Text(
+                  server == null
+                      ? 'Ketuk untuk memilih'
+                      : '${server.protocol.toUpperCase()} · ${server.port}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: Colors.white.withValues(alpha: 0.65),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Container(width: 1, height: 44, color: Colors.white24),
+          const SizedBox(width: 12),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.signal_cellular_alt,
+                    size: 18,
+                    color: ping != null && ping.success
+                        ? const Color(0xFF22C55E)
+                        : Colors.white54,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Ping',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.white.withValues(alpha: 0.65),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                ping == null
+                    ? '-'
+                    : ping.success
+                    ? formatLatency(ping.ping)
+                    : 'Gagal',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: ping != null && ping.success
+                      ? const Color(0xFF4ADE80)
+                      : Colors.white70,
+                ),
+              ),
+            ],
+          ),
+          const Icon(Icons.chevron_right, color: Colors.white54),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kartu statistik mini (Upload / Download / Total).
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return GlassCard(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      child: Column(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: iconColor.withValues(alpha: 0.18),
+              border: Border.all(color: iconColor.withValues(alpha: 0.6)),
+            ),
+            child: Icon(icon, size: 15, color: iconColor),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tombol pill biru besar Connect/Disconnect di bagian bawah beranda.
+class _ConnectPillButton extends StatelessWidget {
+  const _ConnectPillButton({
+    required this.controller,
+    required this.connected,
+  });
+
+  final VpnController controller;
+  final bool connected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 54,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          gradient: const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF3FC1FF), Color(0xFF1E6FDB)],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF2E9BFF).withValues(alpha: 0.45),
+              blurRadius: 24,
+              offset: const Offset(0, 6),
+            ),
           ],
         ),
-        trailing: TextButton.icon(
-          onPressed:
-              controller.state.status == SingBoxConnectionStatus.connected
-              ? () => controller.pingActive()
-              : null,
-          icon: const Icon(Icons.network_check, size: 18),
-          label: const Text('Ping'),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: controller.busy ? null : () => controller.toggle(),
+          child: Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (controller.busy)
+                  const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                else
+                  const Icon(Icons.send, size: 20, color: Colors.white),
+                const SizedBox(width: 10),
+                Text(
+                  connected ? 'Disconnect' : 'Connect',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

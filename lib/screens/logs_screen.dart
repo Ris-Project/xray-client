@@ -24,6 +24,9 @@ class LogsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Latar solid: halaman ini dibuka sebagai route penuh dari tab About,
+      // di luar background peta dunia.
+      backgroundColor: const Color(0xFF04122B),
       appBar: AppBar(
         title: const Text('Log Engine'),
         actions: [

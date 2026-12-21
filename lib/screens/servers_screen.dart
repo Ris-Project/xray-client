@@ -123,7 +123,7 @@ class ServersScreen extends StatelessWidget {
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 110),
                   itemCount: servers.length,
                   itemBuilder: (context, index) {
                     final server = servers[index];

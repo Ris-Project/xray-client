@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sing_box/sing_box.dart';
 
 import 'screens/home_screen.dart';
-import 'screens/logs_screen.dart';
 import 'screens/servers_screen.dart';
-import 'screens/settings_screen.dart';
+import 'screens/about_screen.dart';
+import 'screens/stats_screen.dart';
 import 'services/vpn_controller.dart';
 
 Future<void> main() async {
@@ -48,32 +48,32 @@ class XrayTunnelApp extends StatelessWidget {
     );
   }
 
-  /// Tema gelap gaya NetMod: latar near-black, kartu rounded gelap,
-  /// aksen merah, teks putih.
+  /// Tema biru "teknologi" gaya Xray Tunneling: latar transparan di atas
+  /// background peta dunia, kartu kaca, aksen biru terang.
   static ThemeData _netModTheme() {
-    const background = Color(0xFF0B0B0F);
-    const card = Color(0xFF17171C);
-    const accent = Color(0xFFE53935); // merah NetMod
+    const accent = Color(0xFF2E9BFF); // biru terang
+    const deepBlue = Color(0xFF04122B); // navy gelap
 
     final scheme = ColorScheme.fromSeed(
       seedColor: accent,
       brightness: Brightness.dark,
     ).copyWith(
-      surface: background,
-      surfaceContainerLowest: const Color(0xFF101014),
-      surfaceContainerLow: const Color(0xFF141419),
-      surfaceContainer: card,
-      surfaceContainerHigh: const Color(0xFF1B1B21),
-      surfaceContainerHighest: const Color(0xFF20202A),
+      surface: deepBlue,
+      surfaceContainerLowest: deepBlue,
+      surfaceContainerLow: const Color(0xFF0A1E3F),
+      surfaceContainer: const Color(0xFF0D2549),
+      surfaceContainerHigh: const Color(0xFF123061),
+      surfaceContainerHighest: const Color(0xFF173B77),
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: background,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: background,
+      // Scaffold transparan supaya background peta dunia terlihat.
+      scaffoldBackgroundColor: Colors.transparent,
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
         foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -86,32 +86,33 @@ class XrayTunnelApp extends StatelessWidget {
         ),
       ),
       cardTheme: CardThemeData(
-        color: card,
+        // Kartu semi-transparan biru gelap: teks tetap terbaca di atas peta.
+        color: const Color(0xFF071B3D).withValues(alpha: 0.78),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 6),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xFF101014),
+        backgroundColor: const Color(0xCC04122B),
         surfaceTintColor: Colors.transparent,
-        indicatorColor: accent.withValues(alpha: 0.22),
+        indicatorColor: accent.withValues(alpha: 0.30),
         height: 68,
       ),
       listTileTheme: ListTileThemeData(
-        iconColor: Colors.white.withValues(alpha: 0.75),
+        iconColor: Colors.white.withValues(alpha: 0.8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       dividerTheme: DividerThemeData(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: Colors.white.withValues(alpha: 0.12),
         thickness: 1,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF1F1F26),
+        backgroundColor: const Color(0xFF0A1E3F),
         contentTextStyle: const TextStyle(color: Colors.white),
       ),
       switchTheme: SwitchThemeData(
@@ -130,7 +131,7 @@ class XrayTunnelApp extends StatelessWidget {
   }
 }
 
-/// Shell dengan navigasi bawah 4 tab: Beranda, Server, Log, Setelan.
+/// Shell dengan navigasi bawah 4 tab: Home, Server, Stats, About.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, required this.controller});
 
@@ -146,16 +147,46 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _index,
+      extendBody: true,
+      body: Stack(
         children: [
-          HomeScreen(
-            controller: widget.controller,
-            onOpenServers: () => setState(() => _index = 1),
+          // Background peta dunia transparan (muncul di semua tab).
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/world_bg.png',
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+            ),
           ),
-          ServersScreen(controller: widget.controller),
-          LogsScreen(controller: widget.controller),
-          SettingsScreen(controller: widget.controller),
+          // Overlay gelap ke bawah agar teks tetap terbaca.
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    const Color(0xFF04122B).withValues(alpha: 0.45),
+                    const Color(0xFF04122B).withValues(alpha: 0.82),
+                  ],
+                  stops: const [0.0, 0.42, 1.0],
+                ),
+              ),
+            ),
+          ),
+          IndexedStack(
+            index: _index,
+            children: [
+              HomeScreen(
+                controller: widget.controller,
+                onOpenServers: () => setState(() => _index = 1),
+              ),
+              ServersScreen(controller: widget.controller),
+              StatsScreen(controller: widget.controller),
+              AboutScreen(controller: widget.controller),
+            ],
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -163,9 +194,9 @@ class _HomeShellState extends State<HomeShell> {
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.shield_outlined),
-            selectedIcon: Icon(Icons.shield),
-            label: 'Beranda',
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'Home',
           ),
           NavigationDestination(
             icon: Icon(Icons.dns_outlined),
@@ -173,14 +204,14 @@ class _HomeShellState extends State<HomeShell> {
             label: 'Server',
           ),
           NavigationDestination(
-            icon: Icon(Icons.terminal_outlined),
-            selectedIcon: Icon(Icons.terminal),
-            label: 'Log',
+            icon: Icon(Icons.bar_chart_outlined),
+            selectedIcon: Icon(Icons.bar_chart),
+            label: 'Stats',
           ),
           NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Setelan',
+            icon: Icon(Icons.info_outline),
+            selectedIcon: Icon(Icons.info),
+            label: 'About',
           ),
         ],
       ),
