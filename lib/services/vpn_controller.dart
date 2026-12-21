@@ -63,6 +63,12 @@ class VpnController extends ChangeNotifier {
   /// Hasil ping terakhir terhadap server aktif (null = belum diuji).
   SingBoxPingResult? lastPing;
 
+  /// true saat tes ping server aktif sedang berjalan.
+  ///
+  /// Dipakai UI untuk menampilkan indikator berputar di kartu ping dan
+  /// mencegah klik ganda saat pengukuran masih berjalan.
+  bool pinging = false;
+
   StreamSubscription<SingBoxConnectionState>? _stateSub;
   StreamSubscription<SingBoxConnectionStats>? _statsSub;
 
@@ -355,10 +361,25 @@ class VpnController extends ChangeNotifier {
   }
 
   /// Ping server aktif (HTTP HEAD melalui tunnel).
+  ///
+  /// Bisa dipanggil berulang kali dari UI (kartu ping bisa diklik): setiap
+  /// klik mengukur ulang latency dan memperbarui angka `ms` di layar.
+  /// Selama pengukuran berjalan [pinging] bernilai true; hasil lama tetap
+  /// ditampilkan sampai hasil baru siap. Jika pengukuran gagal, hasilnya
+  /// ditandai Gagal (bukan melempar exception ke UI).
   Future<void> pingActive() async {
-    final result = await _box.pingCurrentServer();
-    lastPing = result;
+    if (pinging) return;
+    pinging = true;
     notifyListeners();
+    try {
+      final result = await _box.pingCurrentServer();
+      lastPing = result;
+    } on SingBoxException catch (e) {
+      lastPing = SingBoxPingResult.failure(e.message);
+    } finally {
+      pinging = false;
+      notifyListeners();
+    }
   }
 
   /// Simpan pengaturan baru ke plugin.
