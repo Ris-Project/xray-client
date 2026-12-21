@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sing_box/sing_box.dart';
 
 /// Pemetaan status tunnel menjadi (label, ikon, warna) untuk UI.
+///
+/// Warna sengaja tidak mengikuti colorScheme: hijau = terhubung,
+/// amber = proses, abu-abu = terputus (gaya NetMod).
 class StatusStyle {
   const StatusStyle({
     required this.label,
@@ -16,31 +19,30 @@ class StatusStyle {
 
 /// Kembalikan gaya tampilan untuk [status].
 StatusStyle statusTheme(BuildContext context, SingBoxConnectionStatus status) {
-  final scheme = Theme.of(context).colorScheme;
   switch (status) {
     case SingBoxConnectionStatus.connected:
-      return StatusStyle(
-        label: 'Tersambung',
+      return const StatusStyle(
+        label: 'Terhubung',
         icon: Icons.check_circle,
-        color: scheme.primary,
+        color: Color(0xFF4ADE80),
       );
     case SingBoxConnectionStatus.connecting:
-      return StatusStyle(
+      return const StatusStyle(
         label: 'Menghubungkan...',
         icon: Icons.autorenew,
-        color: scheme.tertiary,
+        color: Color(0xFFFBBF24),
       );
     case SingBoxConnectionStatus.disconnecting:
-      return StatusStyle(
+      return const StatusStyle(
         label: 'Memutuskan...',
         icon: Icons.autorenew,
-        color: scheme.tertiary,
+        color: Color(0xFFFBBF24),
       );
     case SingBoxConnectionStatus.disconnected:
-      return StatusStyle(
+      return const StatusStyle(
         label: 'Terputus',
         icon: Icons.cancel,
-        color: scheme.onSurfaceVariant,
+        color: Color(0xFF9CA3AF),
       );
   }
 }

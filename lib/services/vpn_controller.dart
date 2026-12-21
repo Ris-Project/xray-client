@@ -77,6 +77,19 @@ class VpnController extends ChangeNotifier {
       notifyListeners();
     });
     await refreshServers();
+    // PENTING: paksa IPv4-only. Server tunnel (VLESS via CDN) dan banyak
+    // jaringan seluler tidak punya IPv6 yang benar-benar bisa dipakai.
+    // Dengan default `dual`, aplikasi bisa tampak "terhubung" tetapi
+    // trafik menuju alamat IPv6 timeout sehingga terasa tidak bisa
+    // internetan. Mode `ipv4` membuat DNS hanya menjawab IPv4 dan
+    // koneksi IPv6 langsung ditolak, jadi aplikasi langsung pakai IPv4.
+    try {
+      await _box.updateRoutingRules(
+        (rules) => rules.copyWith(ipVersion: SingBoxIpVersion.ipv4),
+      );
+    } catch (_) {
+      // Best-effort; jika gagal, default plugin tetap dipakai.
+    }
     await _ensureDefaultServers();
     // Update daftar server OTOMATIS dari sumber admin setiap aplikasi
     // dibuka — admin cukup mengubah file di repo, pengguna tidak perlu

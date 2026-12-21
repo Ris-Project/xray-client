@@ -43,121 +43,89 @@ class XrayTunnelApp extends StatelessWidget {
     return MaterialApp(
       title: 'Xray Tunnel',
       debugShowCheckedModeBanner: false,
-      theme: _brightGlassTheme(),
-      home: _GradientBackground(
-        child: HomeShell(controller: controller),
-      ),
+      theme: _netModTheme(),
+      home: HomeShell(controller: controller),
     );
   }
 
-  /// Tema terang "kaca" — cerah, dengan permukaan transparan yang membiarkan
-  /// latar gradien langit–mint terlihat tembus.
-  static ThemeData _brightGlassTheme() {
-    const seed = Color(0xFF0EA5E9); // biru langit cerah
+  /// Tema gelap gaya NetMod: latar near-black, kartu rounded gelap,
+  /// aksen merah, teks putih.
+  static ThemeData _netModTheme() {
+    const background = Color(0xFF0B0B0F);
+    const card = Color(0xFF17171C);
+    const accent = Color(0xFFE53935); // merah NetMod
+
     final scheme = ColorScheme.fromSeed(
-      seedColor: seed,
-      brightness: Brightness.light,
+      seedColor: accent,
+      brightness: Brightness.dark,
     ).copyWith(
-      // Permukaan tembus pandang supaya gradien latar terlihat.
-      surface: Colors.white.withValues(alpha: 0.55),
-      surfaceContainerLowest: Colors.white.withValues(alpha: 0.45),
-      surfaceContainerLow: Colors.white.withValues(alpha: 0.50),
-      surfaceContainer: Colors.white.withValues(alpha: 0.55),
-      surfaceContainerHigh: Colors.white.withValues(alpha: 0.62),
-      surfaceContainerHighest: Colors.white.withValues(alpha: 0.70),
+      surface: background,
+      surfaceContainerLowest: const Color(0xFF101014),
+      surfaceContainerLow: const Color(0xFF141419),
+      surfaceContainer: card,
+      surfaceContainerHigh: const Color(0xFF1B1B21),
+      surfaceContainerHighest: const Color(0xFF20202A),
     );
+
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
+      brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: Colors.transparent,
+      scaffoldBackgroundColor: background,
       appBarTheme: const AppBarTheme(
-        backgroundColor: Color(0x8CFFFFFF), // putih 55% — kaca
-        foregroundColor: Color(0xFF0B4A6F),
+        backgroundColor: background,
+        foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
+        centerTitle: false,
+        titleTextStyle: TextStyle(
+          color: Colors.white,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
       ),
       cardTheme: CardThemeData(
-        color: Colors.white.withValues(alpha: 0.65),
+        color: card,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
+        margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 6),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.85)),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white.withValues(alpha: 0.60),
+        backgroundColor: const Color(0xFF101014),
         surfaceTintColor: Colors.transparent,
-        indicatorColor: seed.withValues(alpha: 0.16),
+        indicatorColor: accent.withValues(alpha: 0.22),
         height: 68,
       ),
+      listTileTheme: ListTileThemeData(
+        iconColor: Colors.white.withValues(alpha: 0.75),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
       dividerTheme: DividerThemeData(
-        color: Colors.white.withValues(alpha: 0.9),
+        color: Colors.white.withValues(alpha: 0.08),
         thickness: 1,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: const Color(0xFF0B4A6F),
+        backgroundColor: const Color(0xFF1F1F26),
         contentTextStyle: const TextStyle(color: Colors.white),
       ),
-    );
-  }
-}
-
-/// Latar gradien cerah dengan lingkaran lembut — dasar tema transparan.
-class _GradientBackground extends StatelessWidget {
-  const _GradientBackground({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFAEE4FF), // biru langit
-            Color(0xFFEAF9FF), // putih awan
-            Color(0xFFD6FFEC), // hijau mint cerah
-          ],
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.white
+              : Colors.white54,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? accent
+              : Colors.white24,
         ),
       ),
-      child: Stack(
-        children: [
-          // Lingkaran dekoratif lembut untuk kesan kaca yang cerah.
-          Positioned(
-            top: -60,
-            right: -40,
-            child: _softCircle(220, Colors.white.withValues(alpha: 0.45)),
-          ),
-          Positioned(
-            bottom: 120,
-            left: -50,
-            child: _softCircle(260, Colors.white.withValues(alpha: 0.35)),
-          ),
-          Positioned(
-            bottom: -70,
-            right: -30,
-            child: _softCircle(
-              200,
-              const Color(0xFF9BE7FF).withValues(alpha: 0.30),
-            ),
-          ),
-          child,
-        ],
-      ),
-    );
-  }
-
-  Widget _softCircle(double size, Color color) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
 }
@@ -181,7 +149,10 @@ class _HomeShellState extends State<HomeShell> {
       body: IndexedStack(
         index: _index,
         children: [
-          HomeScreen(controller: widget.controller),
+          HomeScreen(
+            controller: widget.controller,
+            onOpenServers: () => setState(() => _index = 1),
+          ),
           ServersScreen(controller: widget.controller),
           LogsScreen(controller: widget.controller),
           SettingsScreen(controller: widget.controller),
