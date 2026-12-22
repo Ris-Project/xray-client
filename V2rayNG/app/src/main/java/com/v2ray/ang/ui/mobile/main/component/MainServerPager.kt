@@ -440,17 +440,10 @@ private fun ServerItemGridCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    row.typeDescription,
-                    modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+            // Protocol line (VLESS / ws / tls) hidden to keep the card compact;
+            // the delay result only appears once a test has produced a value.
+            if (testResult.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     testResult,
                     style = MaterialTheme.typography.bodySmall,
@@ -550,17 +543,10 @@ private fun ServerListItem(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    row.typeDescription,
-                    modifier = Modifier.weight(1f, fill = false),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.width(8.dp))
+            // Protocol line (VLESS / ws / tls) hidden to keep the card compact;
+            // the delay result only appears once a test has produced a value.
+            if (testResult.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     testResult,
                     style = MaterialTheme.typography.bodySmall,
