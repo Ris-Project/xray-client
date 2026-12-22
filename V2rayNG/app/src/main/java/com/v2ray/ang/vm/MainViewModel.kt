@@ -1150,22 +1150,10 @@ class MainViewModel(
     }
 
     private fun getSubscriptions(): List<SubscriptionCache> {
-        val result = mutableListOf<SubscriptionCache>()
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_GROUP_ALL_DISPLAY)) {
-            result += SubscriptionCache(
-                guid = "",
-                subscription = SubscriptionItem().apply {
-                    remarks = getString(R.string.filter_config_all)
-                }
-            )
-        }
-        // Built-in admin methods first: Config Premium (default), then Config Gratis.
-        val subscriptions = MmkvManager.decodeSubscriptions()
-        val builtinOrder = listOf(AppConfig.PREMIUM_CONFIG_SUB_ID, AppConfig.ADMIN_CONFIG_SUB_ID)
-        result += subscriptions.sortedBy { cached ->
-            builtinOrder.indexOf(cached.guid).let { if (it >= 0) it else builtinOrder.size }
-        }
-        return result
+        // Configs are admin-managed: only the built-in admin subscription ("Config Gratis")
+        // is displayed. No "All" group, no user subscriptions, nothing named "Default".
+        return MmkvManager.decodeSubscriptions()
+            .filter { it.guid == AppConfig.ADMIN_CONFIG_SUB_ID }
     }
 
     private fun getServerGuidList(groupId: String): List<String> =

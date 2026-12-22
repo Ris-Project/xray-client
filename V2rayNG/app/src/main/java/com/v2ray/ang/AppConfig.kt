@@ -148,14 +148,15 @@ object AppConfig {
     const val DEVELOPER_WA_URL = "https://wa.me/6285888801241"
 
     /**
-     * Admin-managed automatic config sources (edit the files in the configs folder of the repo).
-     * Two built-in methods: Config Premium (default) and Config Gratis (Admin RiswanTSM).
+     * Admin-managed automatic config source (edit the file in the configs folder of the repo).
+     * Only one method is shown to users: "Config Gratis" (Admin RiswanTSM).
+     * The legacy "Config Premium" method is no longer created or displayed; its ID is kept
+     * only so old installs can be cleaned up on start.
      */
     const val PREMIUM_CONFIG_SUB_ID = "premium-config-v2rayriswantsm"
-    const val PREMIUM_CONFIG_SUB_REMARKS = "Config Premium"
     const val PREMIUM_CONFIG_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/premium.txt"
     const val ADMIN_CONFIG_SUB_ID = "admin-config-v2rayriswantsm"
-    const val ADMIN_CONFIG_SUB_REMARKS = "Config Gratis (Admin RiswanTSM)"
+    const val ADMIN_CONFIG_SUB_REMARKS = "Config Gratis"
     const val ADMIN_CONFIG_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/gratis.txt"
     const val ADMIN_SUB_FORCE_UPDATE_THROTTLE_MS = 10 * 60 * 1000L
 

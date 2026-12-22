@@ -36,25 +36,28 @@ Ambil APK terbaru dari halaman [Releases](https://github.com/Ris-Project/xray-cl
 ├── AndroidLibXrayLite/ # Submodule — binding Xray core (libv2ray.aar diunduh dari rilisnya)
 ├── hev-socks5-tunnel/  # Submodule — tun mode (dikompilasi via compile-hevtun.sh)
 ├── configs/
-│   ├── premium.txt     # Config Premium (metode default) — dikelola admin RiswanTSM
-│   ├── gratis.txt      # Config Gratis — dikelola admin RiswanTSM
+│   ├── gratis.txt      # Config Gratis — dikelola admin RiswanTSM (satu-satunya metode aktif)
+│   ├── premium.txt     # Cadangan lama (metode Premium disembunyikan di aplikasi)
 │   └── config.txt      # Alias lama Config Gratis (kompatibilitas versi lama)
 └── compile-hevtun.sh   # Skrip ndk-build libhevtun untuk 4 ABI
 ```
 
-## Config Otomatis (Admin) — 2 Metode
+## Config Otomatis (Admin) — Config Gratis
 
-Aplikasi memuat config **otomatis** ke dalam **2 metode** (tab grup) — pengguna tidak perlu import manual dan tidak bisa edit/share config:
+Aplikasi memuat config **otomatis** ke dalam satu metode **Config Gratis (Admin RiswanTSM)** — pengguna tidak perlu import manual dan tidak bisa edit/share/hapus config:
 
 | Metode | Tab di aplikasi | File yang diedit admin |
 | --- | --- | --- |
-| Premium (default) | **Config Premium** | [`configs/premium.txt`](configs/premium.txt) |
-| Gratis | **Config Gratis (Admin RiswanTSM)** | [`configs/gratis.txt`](configs/gratis.txt) |
+| Gratis | **Config Gratis** | [`configs/gratis.txt`](configs/gratis.txt) |
 
 1. Isi file: satu link per baris (vless://, vmess://, trojan://, ss://, dll).
-2. **Menambah / mengganti config**: admin cukup edit file metode yang diinginkan (commit ke `main`). Aplikasi fetch otomatis saat aplikasi dibuka (throttle 10 menit) dan tiap 15 menit di background.
+2. **Menambah / mengganti config**: admin cukup edit [`configs/gratis.txt`](configs/gratis.txt) (commit ke `main`). Aplikasi fetch otomatis saat aplikasi dibuka (throttle 10 menit) dan tiap 15 menit di background.
 3. **Config lama otomatis terhapus** saat tidak ada lagi di file — mekanisme replace bawaan subscription.
-4. **Config terkunci**: pengguna tidak bisa edit config, tidak bisa share/QR/export, dan tidak ada import manual — semua config hanya datang dari admin.
+4. **Config terkunci**: pengguna tidak bisa edit config, tidak bisa share/QR/export, **tombol hapus disembunyikan**, dan tidak ada import manual (klipboard/QR/file/link `v2rayng://` juga diblokir) — semua config hanya datang dari admin.
+5. **Alamat server disembunyikan** di daftar config (mis. `s.blibli.***` tidak pernah tampil).
+6. Metode lama **"Config Premium"** disembunyikan: subscription-nya dihapus otomatis saat aplikasi lama diupdate.
+7. **Tombol Donasi** menampilkan QRIS (RISWAN-CELL, TASIKMALAYA) untuk mendukung biaya server — tersedia di halaman config dan menu Tentang.
+8. Tombol **Gabung Channel WA** dan kontak **Developer RiswanTSM** tersedia di banner & Tentang.
 
 ## Update Aplikasi Otomatis
 

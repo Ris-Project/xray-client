@@ -47,17 +47,17 @@ enum class MainDestination(@DrawableRes val iconRes: Int, @StringRes val labelRe
     About(R.drawable.ic_about_24dp, R.string.title_about)
 }
 
+// Configs are admin-managed: subscription management (manual add) is not exposed to users.
 internal val primaryDrawerItems = listOf(
-    MainDestination.Subscriptions,
     MainDestination.PerAppProxy,
     MainDestination.Routing,
     MainDestination.UserAssets,
     MainDestination.Settings
 )
 
-// Backup/restore is hidden: configs are admin-managed and must not be exported or replaced.
+// Hidden from the drawer: Backup/Restore (configs must not be exported or replaced),
+// Subscriptions (only the admin fills configs), and Promotion (upstream ad page).
 internal val drawerItems = primaryDrawerItems + listOf(
-    MainDestination.Promotion,
     MainDestination.Logcat,
     MainDestination.CheckUpdate,
     MainDestination.About

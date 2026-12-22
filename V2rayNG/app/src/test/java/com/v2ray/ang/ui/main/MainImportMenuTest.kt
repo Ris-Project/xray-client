@@ -10,32 +10,41 @@ import org.junit.jupiter.api.Test
 class MainImportMenuTest {
 
     @Test
-    fun tvMoreMenuLeavesRestartToTheToolbarAndOmitsDeleteAll() {
-        assertEquals(listOf(MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll, MainMoreMenuAction.UpdateSubscriptionsMore),
-            MainMoreMenuAction.entries - tvMoreMenuActions.toSet())
+    fun tvMoreMenuLeavesRestartToTheToolbarAndOmitsManagementActions() {
+        // Configs are admin-managed: bulk deletes and export are removed from the TV menu too.
+        assertEquals(
+            setOf(
+                MainMoreMenuAction.RestartService,
+                MainMoreMenuAction.DeleteAll,
+                MainMoreMenuAction.DeleteDuplicate,
+                MainMoreMenuAction.DeleteInvalid,
+                MainMoreMenuAction.ExportAll,
+            ),
+            MainMoreMenuAction.entries - tvMoreMenuActions.toSet()
+        )
     }
 
     @Test
-    fun lockedShareMenuShowsOnlyDelete() {
-        // Configs are admin-managed: sharing and editing are locked out of the menu.
+    fun lockedShareMenuShowsNothing() {
+        // Configs are admin-managed: sharing, editing and deleting are all locked out.
         assertEquals(
-            listOf(ServerMenuAction.Delete),
+            emptyList<ServerMenuAction>(),
             serverMenuActions(isComplexProfile = false, includeManagementActions = false)
         )
     }
 
     @Test
-    fun lockedMoreMenuShowsOnlyDelete() {
+    fun lockedMoreMenuShowsNothing() {
         assertEquals(
-            listOf(ServerMenuAction.Delete),
+            emptyList<ServerMenuAction>(),
             serverMenuActions(isComplexProfile = false, includeManagementActions = true)
         )
     }
 
     @Test
-    fun lockedComplexProfileMenuShowsOnlyDelete() {
+    fun lockedComplexProfileMenuShowsNothing() {
         assertEquals(
-            listOf(ServerMenuAction.Delete),
+            emptyList<ServerMenuAction>(),
             serverMenuActions(isComplexProfile = true, includeManagementActions = true)
         )
     }

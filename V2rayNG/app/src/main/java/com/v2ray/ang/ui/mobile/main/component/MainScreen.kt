@@ -54,6 +54,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
+import com.v2ray.ang.ui.mobile.compose.DonationQrisDialog
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.main.MainAction
@@ -89,6 +90,7 @@ fun MainScreen(
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
     var showDelInvalidConfirm by remember { mutableStateOf(false) }
     var showSubscriptionUpdateDialog by remember { mutableStateOf(false) }
+    var showDonationDialog by remember { mutableStateOf(false) }
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
@@ -169,6 +171,9 @@ fun MainScreen(
             },
             onDismiss = { showSubscriptionUpdateDialog = false }
         )
+    }
+    if (showDonationDialog) {
+        DonationQrisDialog(onDismiss = { showDonationDialog = false })
     }
 
     updatePrompt?.let { update ->
@@ -264,7 +269,8 @@ fun MainScreen(
                             )
                     ) {
                         BrandBanner(
-                            onJoinChannel = { Utils.openUri(context, AppConfig.WA_CHANNEL_URL) }
+                            onJoinChannel = { Utils.openUri(context, AppConfig.WA_CHANNEL_URL) },
+                            onDonate = { showDonationDialog = true }
                         )
 
                         if (groups.size > 1) {
@@ -358,40 +364,57 @@ fun MainScreen(
 }
 
 @Composable
-private fun BrandBanner(onJoinChannel: () -> Unit) {
-    Row(
+private fun BrandBanner(
+    onJoinChannel: () -> Unit,
+    onDonate: () -> Unit
+) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 16.dp, vertical = 6.dp)
     ) {
-        Image(
-            painter = painterResource(R.drawable.brand_logo),
-            contentDescription = null,
-            modifier = Modifier.size(42.dp)
-        )
-        Spacer(Modifier.width(10.dp))
-        Column {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = stringResource(R.string.brand_tagline),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(Modifier.weight(1f))
-        TextButton(onClick = onJoinChannel) {
-            Icon(
-                painter = painterResource(R.drawable.ic_promotion_24dp),
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painter = painterResource(R.drawable.brand_logo),
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(42.dp)
             )
-            Spacer(Modifier.width(6.dp))
-            Text(stringResource(R.string.brand_join_wa_channel), style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = stringResource(R.string.brand_tagline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(onClick = onDonate) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_donate_24dp),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.brand_donate_button), style = MaterialTheme.typography.labelLarge)
+            }
+            TextButton(onClick = onJoinChannel) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_promotion_24dp),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.brand_join_wa_channel), style = MaterialTheme.typography.labelLarge)
+            }
         }
     }
 }

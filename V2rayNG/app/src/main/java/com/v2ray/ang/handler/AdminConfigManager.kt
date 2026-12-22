@@ -8,26 +8,22 @@ import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.LogUtil
 
 /**
- * Manages the built-in admin subscriptions (the two config methods).
+ * Manages the built-in admin subscription (the only config method shown to users).
  *
- * The admin (RiswanTSM) only edits configs/premium.txt and configs/gratis.txt in the
- * repository. On every app start the app makes sure both built-in subscriptions exist,
- * auto-updates them, and the subscription engine replaces removed/changed configs
- * (old ones deleted). Users never need to import configs manually.
+ * The admin (RiswanTSM) only edits configs/gratis.txt in the repository. On every app
+ * start the app makes sure the built-in subscription exists and auto-updates it; the
+ * subscription engine replaces removed/changed configs (old ones deleted). Users never
+ * need to import configs manually.
  *
- * - "Config Premium" (default method)  <- configs/premium.txt
- * - "Config Gratis (Admin RiswanTSM)"  <- configs/gratis.txt
+ * - "Config Gratis" (Admin RiswanTSM)  <- configs/gratis.txt
+ * - The legacy "Config Premium" method is hidden: it is removed on start if an old
+ *   install still has it.
  */
 object AdminConfigManager {
 
     private data class BuiltinSubscription(val id: String, val remarks: String, val url: String)
 
     private val builtinSubscriptions = listOf(
-        BuiltinSubscription(
-            AppConfig.PREMIUM_CONFIG_SUB_ID,
-            AppConfig.PREMIUM_CONFIG_SUB_REMARKS,
-            AppConfig.PREMIUM_CONFIG_URL
-        ),
         BuiltinSubscription(
             AppConfig.ADMIN_CONFIG_SUB_ID,
             AppConfig.ADMIN_CONFIG_SUB_REMARKS,
@@ -36,15 +32,28 @@ object AdminConfigManager {
     )
 
     /**
-     * Makes sure both built-in subscriptions exist and point to the current URLs.
-     * Safe to call repeatedly (idempotent). Returns true when any subscription was created.
+     * Makes sure the built-in subscription exists and points to the current URL, and
+     * removes the legacy "Config Premium" subscription left over from older builds.
+     * Safe to call repeatedly (idempotent). Returns true when the subscription was created.
      */
     fun ensureSubscriptions(): Boolean {
         var created = false
         builtinSubscriptions.forEach { builtin ->
             created = ensureSubscription(builtin) || created
         }
+        removeLegacyPremiumSubscription()
         return created
+    }
+
+    /**
+     * The "Config Premium" (default) method was retired: users only see "Config Gratis".
+     * Deleting the subscription also deletes its profiles from the device.
+     */
+    private fun removeLegacyPremiumSubscription() {
+        if (MmkvManager.decodeSubscription(AppConfig.PREMIUM_CONFIG_SUB_ID) != null) {
+            MmkvManager.removeSubscription(AppConfig.PREMIUM_CONFIG_SUB_ID)
+            LogUtil.i(AppConfig.TAG, "AdminConfigManager: legacy 'Config Premium' subscription removed (hidden)")
+        }
     }
 
     private fun ensureSubscription(builtin: BuiltinSubscription): Boolean {

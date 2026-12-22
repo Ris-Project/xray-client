@@ -35,6 +35,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.ui.TranslatorsActivity
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.DonationQrisDialog
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
@@ -69,6 +70,7 @@ fun AboutScreen(
 ) {
     val context = LocalContext.current
     var showOssDialog by rememberSaveable { mutableStateOf(false) }
+    var showDonationDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -106,6 +108,12 @@ fun AboutScreen(
                 onClick = { viewModel.openIssuesUrl(context) }
             )
             SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_donate_24dp),
+                title = stringResource(R.string.brand_donate_button),
+                subtitle = stringResource(R.string.donation_dialog_title),
+                onClick = { showDonationDialog = true }
+            )
+            SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_promotion_24dp),
                 title = stringResource(R.string.brand_wa_channel_label),
                 onClick = { Utils.openUri(context, AppConfig.WA_CHANNEL_URL) }
@@ -127,6 +135,10 @@ fun AboutScreen(
             )
             NavigationBarsSpacer()
         }
+    }
+
+    if (showDonationDialog) {
+        DonationQrisDialog(onDismiss = { showDonationDialog = false })
     }
 
     if (showOssDialog) {

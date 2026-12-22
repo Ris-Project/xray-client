@@ -59,13 +59,21 @@ import com.v2ray.ang.ui.tv.compose.dpadTopBarFocusNavigation
 import com.v2ray.ang.ui.tv.compose.dpadVerticalFocusNavigation
 import com.v2ray.ang.ui.tv.compose.rememberTvTextFieldState
 
-internal val tvMoreMenuActions = MainMoreMenuAction.entries - setOf(MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll, MainMoreMenuAction.UpdateSubscriptionsMore)
+// Configs are admin-managed: the bulk-delete and export actions are hidden on TV as well.
+internal val tvMoreMenuActions = MainMoreMenuAction.entries - setOf(
+    MainMoreMenuAction.RestartService,
+    MainMoreMenuAction.DeleteAll,
+    MainMoreMenuAction.DeleteDuplicate,
+    MainMoreMenuAction.DeleteInvalid,
+    MainMoreMenuAction.ExportAll,
+)
 
 internal enum class TvToolbarAction {
     Start, Test, Search, Add, Restart, More;
 
     companion object {
-        fun visible(isRunning: Boolean) = entries.filter { isRunning || it != Test }
+        // "Add" is removed: only the admin subscription can fill configs.
+        fun visible(isRunning: Boolean) = entries.filter { it != Add && (isRunning || it != Test) }
     }
 }
 

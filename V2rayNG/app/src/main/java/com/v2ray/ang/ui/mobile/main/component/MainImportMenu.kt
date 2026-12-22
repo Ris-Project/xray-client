@@ -56,16 +56,21 @@ internal enum class ServerMenuAction(
 
 /**
  * When true, configs are managed by the admin (RiswanTSM) and locked in the UI:
- * users cannot edit, share, or manually import configs.
+ * users cannot edit, share, delete, or manually import configs.
  */
 internal const val CONFIG_LOCK_ENABLED = true
 
 internal fun serverMenuActions(
     isComplexProfile: Boolean,
     includeManagementActions: Boolean,
-): List<ServerMenuAction> = ServerMenuAction.entries.filter { action ->
-    (if (CONFIG_LOCK_ENABLED) action == ServerMenuAction.Delete else (includeManagementActions || action.isShareAction)) &&
-            (!isComplexProfile || action.supportsComplexProfiles)
+): List<ServerMenuAction> {
+    // Configs are fully admin-managed: no share, no edit, and no delete in any menu.
+    // Deletion only ever happens through the admin subscription auto-replace.
+    if (CONFIG_LOCK_ENABLED) return emptyList()
+    return ServerMenuAction.entries.filter { action ->
+        (includeManagementActions || action.isShareAction) &&
+                (!isComplexProfile || action.supportsComplexProfiles)
+    }
 }
 
 @Composable
@@ -77,8 +82,15 @@ fun ImportMenuContent(onAction: (MainAction) -> Unit) = AppDropdownMenuItems(
 
 @Composable
 fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) = AppDropdownMenuItems(
-    // Configs are admin-managed: exporting all configs would share them, so the item is hidden.
-    items = MainMoreMenuAction.entries.filter { !CONFIG_LOCK_ENABLED || it != MainMoreMenuAction.ExportAll },
+    // Configs are admin-managed: exporting (sharing) and every bulk-delete option are hidden.
+    items = MainMoreMenuAction.entries.filter { action ->
+        !CONFIG_LOCK_ENABLED || action !in setOf(
+            MainMoreMenuAction.ExportAll,
+            MainMoreMenuAction.DeleteAll,
+            MainMoreMenuAction.DeleteDuplicate,
+            MainMoreMenuAction.DeleteInvalid,
+        )
+    },
     labelRes = { it.labelRes },
     onSelected = onSelected
 )
