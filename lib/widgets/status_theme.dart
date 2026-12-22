@@ -24,25 +24,25 @@ StatusStyle statusTheme(BuildContext context, SingBoxConnectionStatus status) {
       return const StatusStyle(
         label: 'Terhubung',
         icon: Icons.check_circle,
-        color: Color(0xFF4ADE80),
+        color: Color(0xFF16A34A),
       );
     case SingBoxConnectionStatus.connecting:
       return const StatusStyle(
         label: 'Menghubungkan...',
         icon: Icons.autorenew,
-        color: Color(0xFFFBBF24),
+        color: Color(0xFFD97706),
       );
     case SingBoxConnectionStatus.disconnecting:
       return const StatusStyle(
         label: 'Memutuskan...',
         icon: Icons.autorenew,
-        color: Color(0xFFFBBF24),
+        color: Color(0xFFD97706),
       );
     case SingBoxConnectionStatus.disconnected:
       return const StatusStyle(
         label: 'Terputus',
         icon: Icons.cancel,
-        color: Color(0xFF9CA3AF),
+        color: Color(0xFF6B7280),
       );
   }
 }

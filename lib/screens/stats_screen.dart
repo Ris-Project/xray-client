@@ -26,14 +26,14 @@ class StatsScreen extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Icon(Icons.bar_chart, color: Color(0xFF3FC1FF)),
+                  const Icon(Icons.bar_chart, color: Color(0xFFEE6C5F)),
                   const SizedBox(width: 10),
                   const Text(
                     'Statistik',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
-                      color: Colors.white,
+                      color: Color(0xFF1F2937),
                     ),
                   ),
                 ],
@@ -60,7 +60,7 @@ class StatsScreen extends StatelessWidget {
                                 'Download',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: Colors.white.withValues(alpha: 0.7),
+                                  color: Color(0xFF1F2937).withValues(alpha: 0.7),
                                 ),
                               ),
                             ],
@@ -71,7 +71,7 @@ class StatsScreen extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: Color(0xFF1F2937),
                             ),
                           ),
                         ],
@@ -89,14 +89,14 @@ class StatsScreen extends StatelessWidget {
                               const Icon(
                                 Icons.north,
                                 size: 16,
-                                color: Color(0xFF38BDF8),
+                                color: Color(0xFFE8867C),
                               ),
                               const SizedBox(width: 6),
                               Text(
                                 'Upload',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: Colors.white.withValues(alpha: 0.7),
+                                  color: Color(0xFF1F2937).withValues(alpha: 0.7),
                                 ),
                               ),
                             ],
@@ -107,7 +107,7 @@ class StatsScreen extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                              color: Color(0xFF1F2937),
                             ),
                           ),
                         ],
@@ -182,7 +182,7 @@ class StatsScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       fontStyle: FontStyle.italic,
-                      color: Colors.white.withValues(alpha: 0.6),
+                      color: Color(0xFF1F2937).withValues(alpha: 0.6),
                     ),
                   ),
                 ),
@@ -210,7 +210,7 @@ class _Stat extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: const Color(0xFF3FC1FF)),
+        Icon(icon, size: 18, color: const Color(0xFFEE6C5F)),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
@@ -220,7 +220,7 @@ class _Stat extends StatelessWidget {
                 label,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.white.withValues(alpha: 0.7),
+                  color: Color(0xFF1F2937).withValues(alpha: 0.7),
                 ),
               ),
               Text(
@@ -230,7 +230,7 @@ class _Stat extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: Colors.white,
+                  color: Color(0xFF1F2937),
                 ),
               ),
             ],

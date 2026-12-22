@@ -45,7 +45,7 @@ class HomeScreen extends StatelessWidget {
                   Expanded(
                     child: _MiniStat(
                       icon: Icons.north,
-                      iconColor: const Color(0xFF38BDF8),
+                      iconColor: const Color(0xFFE8867C),
                       label: 'Upload',
                       value: formatSpeed(stats.uploadSpeed),
                     ),
@@ -105,11 +105,11 @@ class HomeScreen extends StatelessWidget {
               const Text.rich(
                 TextSpan(
                   children: [
-                    TextSpan(text: 'Xray\n'),
+                    TextSpan(text: 'NetMod\n'),
                     TextSpan(
-                      text: 'Tunneling',
+                      text: 'Pro',
                       style: TextStyle(
-                        color: Color(0xFF3FC1FF),
+                        color: Color(0xFFE2574C),
                         fontStyle: FontStyle.italic,
                       ),
                     ),
@@ -118,7 +118,7 @@ class HomeScreen extends StatelessWidget {
                     fontSize: 21,
                     height: 1.05,
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    color: Color(0xFF1F2937),
                   ),
                 ),
               ),
@@ -127,7 +127,7 @@ class HomeScreen extends StatelessWidget {
                 'Fast · Secure · Stable',
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.white.withValues(alpha: 0.75),
+                  color: const Color(0xFF1F2937).withValues(alpha: 0.6),
                 ),
               ),
             ],
@@ -158,14 +158,14 @@ class HomeScreen extends StatelessWidget {
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.workspace_premium, size: 16, color: Color(0xFFFFD54F)),
+                Icon(Icons.workspace_premium, size: 16, color: Color(0xFFB45309)),
                 SizedBox(width: 6),
                 Text(
                   'Premium',
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFFFFD54F),
+                    color: Color(0xFFB45309),
                   ),
                 ),
               ],
@@ -177,56 +177,47 @@ class HomeScreen extends StatelessWidget {
         IconButton(
           tooltip: 'Setelan',
           onPressed: onOpenServers,
-          icon: const Icon(Icons.settings_outlined, color: Colors.white),
+          icon: const Icon(Icons.settings_outlined, color: Color(0xFF1F2937)),
         ),
       ],
     );
   }
 }
 
-/// Logo "X" dari dua batang gradien biru yang dirotasi.
+/// Marka "N" ala NetMod: kotak coral dengan huruf N putih miring.
 class _XLogo extends StatelessWidget {
   const _XLogo();
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    return Container(
       width: 52,
       height: 52,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Transform.rotate(
-            angle: 0.62,
-            child: Container(
-              width: 12,
-              height: 56,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF7CC6FF), Color(0xFF2E9BFF)],
-                ),
-              ),
-            ),
-          ),
-          Transform.rotate(
-            angle: -0.62,
-            child: Container(
-              width: 12,
-              height: 56,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF2E9BFF), Color(0xFF0B5ED7)],
-                ),
-              ),
-            ),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFEE6C5F), Color(0xFFC24135)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFFE2574C).withValues(alpha: 0.35),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
         ],
+      ),
+      alignment: Alignment.center,
+      child: const Text(
+        'N',
+        style: TextStyle(
+          fontSize: 30,
+          height: 1.0,
+          fontWeight: FontWeight.w900,
+          fontStyle: FontStyle.italic,
+          color: Colors.white,
+        ),
       ),
     );
   }
@@ -251,8 +242,8 @@ class _ConnectButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = controller.state;
     final glow = connected
-        ? const Color(0xFF38BDF8)
-        : const Color(0xFF2E9BFF).withValues(alpha: 0.65);
+        ? const Color(0xFF22C55E)
+        : const Color(0xFFE2574C).withValues(alpha: 0.65);
     return Center(
       child: SizedBox(
         width: 252,
@@ -266,9 +257,9 @@ class _ConnectButton extends StatelessWidget {
               height: 252,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF2E9BFF).withValues(alpha: 0.05),
+                color: const Color(0xFFE2574C).withValues(alpha: 0.05),
                 border: Border.all(
-                  color: const Color(0xFF3FC1FF).withValues(alpha: 0.22),
+                  color: const Color(0xFFEE6C5F).withValues(alpha: 0.22),
                 ),
               ),
             ),
@@ -279,7 +270,7 @@ class _ConnectButton extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: const Color(0xFF3FC1FF).withValues(alpha: 0.45),
+                  color: const Color(0xFFEE6C5F).withValues(alpha: 0.45),
                   width: 1.5,
                 ),
               ),
@@ -302,7 +293,7 @@ class _ConnectButton extends StatelessWidget {
                   height: 182,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFF071B3D),
+                    color: const Color(0xFFFFFFFF),
                     border: Border.all(color: glow, width: 4),
                     boxShadow: [
                       BoxShadow(
@@ -318,7 +309,9 @@ class _ConnectButton extends StatelessWidget {
                       Icon(
                         Icons.power_settings_new,
                         size: 52,
-                        color: connected ? const Color(0xFF7CD4FF) : Colors.white,
+                        color: connected
+                            ? const Color(0xFF22C55E)
+                            : const Color(0xFFE2574C),
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -326,7 +319,7 @@ class _ConnectButton extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: Colors.white,
+                          color: Color(0xFF1F2937),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -338,7 +331,7 @@ class _ConnectButton extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: connected
                               ? const Color(0xFF16A34A)
-                              : Colors.white.withValues(alpha: 0.14),
+                              : const Color(0xFF1F2937).withValues(alpha: 0.10),
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Row(
@@ -347,17 +340,21 @@ class _ConnectButton extends StatelessWidget {
                             Icon(
                               connected ? Icons.schedule : Icons.offline_bolt,
                               size: 14,
-                              color: Colors.white,
+                              color: connected
+                                  ? Colors.white
+                                  : const Color(0xFF1F2937),
                             ),
                             const SizedBox(width: 5),
                             Text(
                               connected && state.startedAt != null
                                   ? _fmtClock(state.duration)
                                   : '00:00:00',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                                color: connected
+                                    ? Colors.white
+                                    : const Color(0xFF1F2937),
                               ),
                             ),
                           ],
@@ -408,7 +405,7 @@ class _ServerInfoCard extends StatelessWidget {
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF2E9BFF), Color(0xFF0B5ED7)],
+                    colors: [Color(0xFFE2574C), Color(0xFFC24135)],
                   ),
                 ),
                 child: const Icon(Icons.dns, color: Colors.white, size: 26),
@@ -418,16 +415,19 @@ class _ServerInfoCard extends StatelessWidget {
                 bottom: -4,
                 child: Container(
                   padding: const EdgeInsets.all(2),
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF071B3D),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
                     shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xFF1F2937).withValues(alpha: 0.12),
+                    ),
                   ),
                   child: Icon(
                     connected ? Icons.check_circle : Icons.radio_button_off,
                     size: 18,
                     color: connected
                         ? const Color(0xFF22C55E)
-                        : Colors.white38,
+                        : const Color(0xFF1F2937).withValues(alpha: 0.3),
                   ),
                 ),
               ),
@@ -442,7 +442,7 @@ class _ServerInfoCard extends StatelessWidget {
                   'Server',
                   style: TextStyle(
                     fontSize: 11,
-                    color: Colors.white.withValues(alpha: 0.65),
+                    color: const Color(0xFF1F2937).withValues(alpha: 0.6),
                   ),
                 ),
                 Text(
@@ -452,7 +452,7 @@ class _ServerInfoCard extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                    color: Color(0xFF1F2937),
                   ),
                 ),
                 Text(
@@ -463,14 +463,14 @@ class _ServerInfoCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 13,
-                    color: Colors.white.withValues(alpha: 0.65),
+                    color: const Color(0xFF1F2937).withValues(alpha: 0.6),
                   ),
                 ),
               ],
             ),
           ),
           const SizedBox(width: 10),
-          Container(width: 1, height: 44, color: Colors.white24),
+          Container(width: 1, height: 44, color: const Color(0xFF1F2937).withValues(alpha: 0.15)),
           const SizedBox(width: 12),
           // Kartu ping BISA DIKLIK: setiap ketukan mengukur ulang latency
           // ke server aktif dan angka ms di bawah langsung diperbarui.
@@ -494,21 +494,21 @@ class _ServerInfoCard extends StatelessWidget {
                       size: 18,
                       color: ping != null && ping.success
                           ? const Color(0xFF22C55E)
-                          : Colors.white54,
+                          : const Color(0xFF1F2937).withValues(alpha: 0.45),
                     ),
                     const SizedBox(width: 6),
                     Text(
                       'Ping',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.65),
+                        color: const Color(0xFF1F2937).withValues(alpha: 0.6),
                       ),
                     ),
                     const SizedBox(width: 4),
                     Icon(
                       Icons.refresh,
                       size: 14,
-                      color: Colors.white.withValues(alpha: 0.55),
+                      color: const Color(0xFF1F2937).withValues(alpha: 0.5),
                     ),
                   ],
                 ),
@@ -521,7 +521,7 @@ class _ServerInfoCard extends StatelessWidget {
                           height: 16,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Color(0xFF38BDF8),
+                            color: Color(0xFFE8867C),
                           ),
                         )
                       : Text(
@@ -534,15 +534,16 @@ class _ServerInfoCard extends StatelessWidget {
                             fontSize: 15,
                             fontWeight: FontWeight.w800,
                             color: ping != null && ping.success
-                                ? const Color(0xFF4ADE80)
-                                : Colors.white70,
+                                ? const Color(0xFF16A34A)
+                                : const Color(0xFF1F2937).withValues(alpha: 0.7),
                           ),
                         ),
                 ),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, color: Colors.white54),
+          const Icon(Icons.chevron_right,
+              color: Color(0xFF1F2937).withValues(alpha: 0.45)),
         ],
       ),
     );
@@ -596,7 +597,7 @@ class _MiniStat extends StatelessWidget {
             style: const TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w800,
-              color: Colors.white,
+              color: Color(0xFF1F2937),
             ),
           ),
         ],
@@ -625,11 +626,11 @@ class _ConnectPillButton extends StatelessWidget {
           gradient: const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF3FC1FF), Color(0xFF1E6FDB)],
+            colors: [Color(0xFFEE6C5F), Color(0xFFD2473C)],
           ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF2E9BFF).withValues(alpha: 0.45),
+              color: const Color(0xFFE2574C).withValues(alpha: 0.45),
               blurRadius: 24,
               offset: const Offset(0, 6),
             ),
