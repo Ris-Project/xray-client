@@ -336,7 +336,7 @@ fun ProxyChainScreen(
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (member.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                     else MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = if (member.isBlank()) FontWeight.Normal else FontWeight.Medium,
+                                    fontWeight = FontWeight.Bold,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)

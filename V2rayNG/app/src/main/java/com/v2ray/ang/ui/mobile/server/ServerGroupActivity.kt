@@ -351,7 +351,7 @@ fun ServerGroupScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (fallbackTag.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                 else MaterialTheme.colorScheme.onSurface,
-                                fontWeight = if (fallbackTag.isBlank()) FontWeight.Normal else FontWeight.Medium,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier

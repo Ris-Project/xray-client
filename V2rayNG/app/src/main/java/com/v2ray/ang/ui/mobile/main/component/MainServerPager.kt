@@ -27,6 +27,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +39,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -74,6 +79,13 @@ internal data class ServerRowUiModel(
     val testDelayMillis: Long,
     val subscriptionBadge: String,
 )
+
+// Card styling that mirrors the reference screenshot: rounded transparent cards with a
+// colored edge stripe, an accent protocol line and a vertical more (kebab) menu.
+private val GRID_CARD_CORNER_RADIUS = 14.dp
+private val GRID_CARD_STRIPE_WIDTH = 6.dp
+private val CardAccentColor = Color(0xFFE57373) // coral red used for the active stripe
+private val CardStripeIdleColor = Color(0xFF9E9E9E) // neutral gray stripe for other cards
 
 internal data class ServerGroupUiState(
     val servers: List<ServersCache> = emptyList(),
@@ -232,12 +244,14 @@ private fun ServerListPage(
         ) {
             itemsIndexed(items = rows, key = { _, item -> item.guid }) { _, row ->
                 val content: @Composable () -> Unit = {
-                    ServerItemColumn(
-                        row = row,
-                        isSelected = row.guid == selectedGuid,
-                        doubleColumnDisplay = true,
-                        actions = actions
-                    )
+                    // Margins around each card reproduce the grid gaps of the reference photo.
+                    Box(Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
+                        ServerItemGridCard(
+                            row = row,
+                            isSelected = row.guid == selectedGuid,
+                            actions = actions
+                        )
+                    }
                 }
                 if (canReorder && reorderableGridState != null) {
                     ReorderableItem(
@@ -354,21 +368,107 @@ private fun ServerItemRow(
     )
 }
 
+/**
+ * Grid card version of a server entry, styled after the reference screenshot: a fully
+ * transparent rounded card with a colored edge stripe on the left and a vertical more
+ * (kebab) menu on the right. The selected card uses the accent stripe color.
+ */
 @Composable
-private fun ServerItemColumn(
+private fun ServerItemGridCard(
     row: ServerRowUiModel,
     isSelected: Boolean,
-    doubleColumnDisplay: Boolean,
     actions: ServerRowActions
 ) {
-    Column {
-        ServerListItem(
-            row = row,
-            isSelected = isSelected,
-            doubleColumnDisplay = doubleColumnDisplay,
-            actions = actions
+    val testResult = if (row.testDelayMillis == 0L) {
+        ""
+    } else {
+        stringResource(R.string.server_test_delay_value, row.testDelayMillis)
+    }
+    val selectedStateDescription = if (isSelected) {
+        stringResource(R.string.acc_selected_server)
+    } else {
+        null
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .clip(RoundedCornerShape(GRID_CARD_CORNER_RADIUS))
+            .background(Color.Transparent)
+            .clickable { actions.select(row.guid) }
+            .semantics {
+                if (selectedStateDescription != null) {
+                    stateDescription = selectedStateDescription
+                }
+            }
+    ) {
+        // Colored edge stripe: accent when selected, neutral gray otherwise.
+        Box(
+            Modifier
+                .width(GRID_CARD_STRIPE_WIDTH)
+                .fillMaxHeight()
+                .background(if (isSelected) CardAccentColor else CardStripeIdleColor)
         )
-        ItemDivider()
+
+        Column(
+            Modifier
+                .weight(1f)
+                .padding(start = 10.dp, end = 2.dp, top = 10.dp, bottom = 10.dp)
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(row.remarks, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (row.subscriptionBadge.isNotBlank()) {
+                    Box(
+                        Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)), Alignment.Center
+                    ) {
+                        Text(row.subscriptionBadge.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+                Text(
+                    row.statistics,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    row.typeDescription,
+                    modifier = Modifier.weight(1f, fill = false),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = CardAccentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    testResult,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (row.testDelayMillis < 0L) colorPingRed else colorPing,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        // Vertical kebab menu on the right edge, as in the reference photo.
+        Box(contentAlignment = Alignment.Center) {
+            IconButton(onClick = { actions.more(row.guid, row.profile) }) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_more_vert_24dp),
+                    contentDescription = stringResource(R.string.acc_more)
+                )
+            }
+        }
     }
 }
 

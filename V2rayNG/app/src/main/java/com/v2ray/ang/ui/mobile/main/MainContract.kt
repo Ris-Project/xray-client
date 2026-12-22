@@ -30,7 +30,7 @@ data class MainUiState(
     val searchQuery: String = "",
     val locateTarget: LocateTarget? = null,
     val confirmRemove: Boolean = false,
-    val doubleColumnDisplay: Boolean = false,
+    val doubleColumnDisplay: Boolean = true,
     val shareQRCodeBitmap: Bitmap? = null
 )
 

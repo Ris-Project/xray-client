@@ -6,6 +6,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -20,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.core.view.WindowCompat
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.handler.AppNotificationManager
@@ -112,6 +115,34 @@ val colorFabInactiveDark = Color(0xFF646464) // Dark Gray
 val dividerColorLight = Color(0xFFE0E0E0) // Light Gray
 val dividerColorDark = Color(0xFF424242) // Dark Gray
 
+/**
+ * All text in the app renders bold: every Material 3 text style is forced to
+ * [FontWeight.Bold] (including any explicit weights set in default style args),
+ * so headings, body, labels and buttons share one heavy look.
+ */
+private fun boldTextStyle(style: TextStyle): TextStyle = style.copy(fontWeight = FontWeight.Bold)
+
+private val BoldTypography: Typography = run {
+    val base = Typography()
+    Typography(
+        displayLarge = boldTextStyle(base.displayLarge),
+        displayMedium = boldTextStyle(base.displayMedium),
+        displaySmall = boldTextStyle(base.displaySmall),
+        headlineLarge = boldTextStyle(base.headlineLarge),
+        headlineMedium = boldTextStyle(base.headlineMedium),
+        headlineSmall = boldTextStyle(base.headlineSmall),
+        titleLarge = boldTextStyle(base.titleLarge),
+        titleMedium = boldTextStyle(base.titleMedium),
+        titleSmall = boldTextStyle(base.titleSmall),
+        bodyLarge = boldTextStyle(base.bodyLarge),
+        bodyMedium = boldTextStyle(base.bodyMedium),
+        bodySmall = boldTextStyle(base.bodySmall),
+        labelLarge = boldTextStyle(base.labelLarge),
+        labelMedium = boldTextStyle(base.labelMedium),
+        labelSmall = boldTextStyle(base.labelSmall),
+    )
+}
+
 object ThemeManager {
     private val _themeMode = MutableStateFlow(
         MmkvManager.decodeSettingsString(AppConfig.PREF_UI_MODE_NIGHT, "0") ?: "0"
@@ -185,7 +216,8 @@ fun AppTheme(
         LocalAppNotification provides AppNotificationManager
     ) {
         MaterialTheme(
-            colorScheme = colorScheme
+            colorScheme = colorScheme,
+            typography = BoldTypography
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 AppNotificationBridge()
