@@ -35,8 +35,23 @@ Ambil APK terbaru dari halaman [Releases](https://github.com/Ris-Project/xray-cl
 │   └── app/
 ├── AndroidLibXrayLite/ # Submodule — binding Xray core (libv2ray.aar diunduh dari rilisnya)
 ├── hev-socks5-tunnel/  # Submodule — tun mode (dikompilasi via compile-hevtun.sh)
+├── configs/
+│   └── config.txt      # Source config otomatis (dikelola admin RiswanTSM)
 └── compile-hevtun.sh   # Skrip ndk-build libhevtun untuk 4 ABI
 ```
+
+## Config Otomatis (Admin)
+
+Aplikasi memuat config **otomatis** — pengguna tidak perlu import manual:
+
+1. Source config: [`configs/config.txt`](configs/config.txt) — satu link per baris (vless://, vmess://, trojan://, ss://, dll).
+2. **Menambah / mengganti config**: admin cukup edit file itu (commit ke `main`). Aplikasi fetch otomatis saat aplikasi dibuka (throttle 10 menit) dan tiap 15 menit di background.
+3. **Config lama otomatis terhapus** saat tidak ada lagi di file — mekanisme replace bawaan subscription (group bawaan: "Config Admin RiswanTSM").
+
+## Update Aplikasi Otomatis
+
+- Saat ada rilis baru di [Releases](https://github.com/Ris-Project/xray-client/releases), aplikasi menampilkan dialog **"Update Aplikasi Tersedia"** dengan tombol **Update Aplikasi Sekarang** — APK diunduh dan dipasang langsung tanpa uninstall (config tetap aman).
+- APK rilis ditandatangani dengan keystore stabil yang disimpan di GitHub Secrets (`APP_KEYSTORE_BASE64`), jadi update-over-install selalu berhasil.
 
 ## Build Lokal
 

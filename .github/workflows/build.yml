@@ -74,13 +74,28 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Generate signing keystore
+      - name: Prepare signing keystore (stable key from secrets, ephemeral fallback)
+        env:
+          KS_B64: ${{ secrets.APP_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.APP_KEYSTORE_PASSWORD }}
         run: |
-          keytool -genkeypair -v \
-            -keystore "$RUNNER_TEMP/v2rayriswantsm.jks" \
-            -storepass android -keypass android \
-            -alias riswantsm -keyalg RSA -keysize 2048 -validity 10950 \
-            -dname "CN=V2RayRiswanTSM, OU=Ris-Project, O=RiswanTSM, L=Internet, C=ID"
+          if [ -n "$KS_B64" ]; then
+            echo "Using stable CI signing keystore (update-over-install stays possible)"
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/v2rayriswantsm.jks"
+            echo "KS_STORE_PASS=$KS_PASS" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=${{ secrets.APP_KEYSTORE_ALIAS }}" >> "$GITHUB_ENV"
+            echo "KS_KEY_PASS=${{ secrets.APP_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          else
+            echo "No keystore secret — generating ephemeral keystore"
+            keytool -genkeypair -v \
+              -keystore "$RUNNER_TEMP/v2rayriswantsm.jks" \
+              -storepass android -keypass android \
+              -alias riswantsm -keyalg RSA -keysize 2048 -validity 10950 \
+              -dname "CN=V2RayRiswanTSM, OU=Ris-Project, O=RiswanTSM, L=Internet, C=ID"
+            echo "KS_STORE_PASS=android" >> "$GITHUB_ENV"
+            echo "KS_ALIAS=riswantsm" >> "$GITHUB_ENV"
+            echo "KS_KEY_PASS=android" >> "$GITHUB_ENV"
+          fi
 
       - name: Build APKs (all flavors & ABIs)
         run: |
@@ -90,9 +105,9 @@ jobs:
           ./gradlew licenseFdroidReleaseReport -PNDK_VERSION="$NDK_VERSION"
           ./gradlew assembleRelease -PNDK_VERSION="$NDK_VERSION" \
             -Pandroid.injected.signing.store.file="$RUNNER_TEMP/v2rayriswantsm.jks" \
-            -Pandroid.injected.signing.store.password=android \
-            -Pandroid.injected.signing.key.alias=riswantsm \
-            -Pandroid.injected.signing.key.password=android
+            -Pandroid.injected.signing.store.password="$KS_STORE_PASS" \
+            -Pandroid.injected.signing.key.alias="$KS_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KS_KEY_PASS"
 
       - name: Collect APKs
         run: |

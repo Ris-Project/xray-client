@@ -75,17 +75,24 @@ object UpdateCheckerManager {
         }
     }
 
+    /**
+     * Numeric comparison that tolerates CI build suffixes such as "2.5.0-build.21":
+     * each segment is compared by its leading digits ("0-build.22" -> 0).
+     */
     private fun compareVersions(version1: String, version2: String): Int {
         val v1 = version1.split(".")
         val v2 = version2.split(".")
 
         for (i in 0 until maxOf(v1.size, v2.size)) {
-            val num1 = if (i < v1.size) v1[i].toInt() else 0
-            val num2 = if (i < v2.size) v2[i].toInt() else 0
+            val num1 = if (i < v1.size) numericPrefix(v1[i]) else 0
+            val num2 = if (i < v2.size) numericPrefix(v2[i]) else 0
             if (num1 != num2) return num1 - num2
         }
         return 0
     }
+
+    private fun numericPrefix(segment: String): Int =
+        segment.takeWhile { it.isDigit() }.ifEmpty { "0" }.toInt()
 
     private fun getDownloadUrl(release: GitHubRelease, abi: String): String {
         val fDroid = "fdroid"
@@ -98,6 +105,9 @@ object UpdateCheckerManager {
             assetsByAbi.firstOrNull { it.name.contains(fDroid) }
         } else {
             assetsByAbi.firstOrNull { !it.name.contains(fDroid) }
+        } ?: release.assets.firstOrNull {
+            !BuildConfig.APPLICATION_ID.contains(fDroid, ignoreCase = true) &&
+                    it.name.contains("universal", true)
         }
 
         return asset?.browserDownloadUrl

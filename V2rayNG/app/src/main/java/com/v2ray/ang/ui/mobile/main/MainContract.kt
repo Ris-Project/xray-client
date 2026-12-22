@@ -70,6 +70,9 @@ sealed interface MainAction {
 
     data class ImportBatchConfig(val configText: String) : MainAction
 
+    /** Download the new APK and open the system installer. */
+    data class UpdateAppNow(val downloadUrl: String) : MainAction
+
     data class LocateHandled(val target: LocateTarget) : MainAction
     data class MoveServer(val groupId: String, val fromGuid: String, val toGuid: String) : MainAction
     data object Exit : MainAction

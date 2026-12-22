@@ -16,6 +16,7 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.ConnectionTestResult
+import com.v2ray.ang.dto.CheckUpdateResult
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
@@ -29,10 +30,12 @@ import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.serializable
+import com.v2ray.ang.handler.AdminConfigManager
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionUpdater
+import com.v2ray.ang.handler.UpdateCheckerManager
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainServiceEvent
@@ -190,6 +193,10 @@ class MainViewModel(
         )
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+
+    /** Non-null when a newer app release was detected — the UI shows the update prompt. */
+    private val _updatePrompt = MutableStateFlow<CheckUpdateResult?>(null)
+    val updatePrompt: StateFlow<CheckUpdateResult?> = _updatePrompt.asStateFlow()
 
     // ---------- Keyword filtering ----------
     private var filterJob: Job? = null
@@ -419,6 +426,7 @@ class MainViewModel(
             is MainAction.ImportManually,
             MainAction.RestartService,
             MainAction.LocateSelectedServer,
+            is MainAction.UpdateAppNow,
             is MainAction.EditServer -> {
                 // Handled by Activity via its onAction lambda
             }
@@ -433,12 +441,29 @@ class MainViewModel(
                 delay(32)
                 initAssets()
                 syncSubscriptions()
+                // Auto-config: refresh the built-in admin subscription on app start
+                // (throttled). Old admin configs are replaced by the subscription engine.
+                AdminConfigManager.forceUpdateIfStale()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
                 LogUtil.e(AppConfig.TAG, "Main background initialization failed", error)
             }
         }
+        // Auto app update check (does not block the first page).
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                val result = UpdateCheckerManager.checkForUpdate(includePreRelease = true)
+                if (result.hasUpdate) _updatePrompt.value = result
+            } catch (error: Exception) {
+                LogUtil.e(AppConfig.TAG, "App auto update check failed", error)
+            }
+        }
+    }
+
+    /** Clears the app-update prompt without installing. */
+    fun dismissUpdatePrompt() {
+        _updatePrompt.value = null
     }
 
     fun refreshUiSettings() {

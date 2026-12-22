@@ -9,6 +9,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.lifecycleScope
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
@@ -16,6 +17,7 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.PermissionType
 import com.v2ray.ang.extension.toast
+import com.v2ray.ang.handler.AppUpdateInstaller
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.helper.QRCodeScanContract
@@ -47,6 +49,7 @@ import com.v2ray.ang.ui.mobile.server.ServerWireguardActivity
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.MainViewModel
+import kotlinx.coroutines.launch
 
 open class MainActivity : HelperBaseComponentActivity() {
 
@@ -135,6 +138,11 @@ open class MainActivity : HelperBaseComponentActivity() {
             is MainAction.ImportManually -> importManually(action.type)
             MainAction.RestartService -> LauncherManager.restartServiceOrStart(this, ::requestServiceStart)
             MainAction.LocateSelectedServer -> mainViewModel.triggerLocateSelectedServer()
+            is MainAction.UpdateAppNow -> {
+                lifecycleScope.launch {
+                    AppUpdateInstaller.downloadAndInstall(this@MainActivity, action.downloadUrl)
+                }
+            }
             MainAction.Exit -> {
                 LauncherManager.stopService(this)
                 finishAndRemoveTask()
@@ -158,10 +166,7 @@ open class MainActivity : HelperBaseComponentActivity() {
             MainDestination.BackupRestore -> Intent(this, BackupActivity::class.java)
             MainDestination.About -> Intent(this, AboutActivity::class.java)
             MainDestination.Promotion -> {
-                Utils.openUri(
-                    this,
-                    "${Utils.decode(AppConfig.APP_PROMOTION_URL)}?t=${System.currentTimeMillis()}"
-                )
+                Utils.openUri(this, AppConfig.WA_CHANNEL_URL)
                 return
             }
         }

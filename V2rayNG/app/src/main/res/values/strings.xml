@@ -321,7 +321,14 @@
     <string name="title_translators">Translators</string>
     <string name="title_tg_channel">Telegram channel</string>
 
-    <string name="title_pref_promotion">Promotion</string>
+    <string name="title_pref_promotion" translatable="false">Gabung Channel WhatsApp</string>
+
+    <!-- Brand (RiswanTSM) -->
+    <string name="brand_tagline" translatable="false">Config otomatis dari admin</string>
+    <string name="brand_join_wa_channel" translatable="false">Gabung Channel WA</string>
+    <string name="brand_developer" translatable="false">Developer RiswanTSM</string>
+    <string name="brand_developer_wa" translatable="false">WA 085888801241</string>
+    <string name="brand_wa_channel_label" translatable="false">Gabung Channel WhatsApp V2RayRiswanTSM</string>
 
     <string name="title_pref_auto_update_subscription">Automatically update subscriptions</string>
     <string name="summary_pref_auto_update_subscription">Update your subscriptions automatically at set intervals in the background. Depending on the device, this feature may not always work</string>
@@ -467,6 +474,15 @@
     <string name="update_now">Update now</string>
     <string name="update_check_pre_release">Check pre-release versions</string>
     <string name="update_checking_for_update">Checking for update…</string>
+
+    <!-- In-app auto update (RiswanTSM) -->
+    <string name="update_new_version_title" translatable="false">Update Aplikasi Tersedia: v%s</string>
+    <string name="update_new_version_message" translatable="false">Aplikasi lama harus diupdate ke versi baru agar tetap bisa dipakai. Tekan tombol di bawah untuk update langsung dari aplikasi — tanpa uninstall, semua config Anda tetap tersimpan.</string>
+    <string name="update_now_button" translatable="false">Update Aplikasi Sekarang</string>
+    <string name="update_later_button" translatable="false">Nanti</string>
+    <string name="update_downloading" translatable="false">Mengunduh update…</string>
+    <string name="update_download_failed" translatable="false">Gagal mengunduh update, coba lagi</string>
+    <string name="update_need_install_permission" translatable="false">Izinkan “Instal aplikasi tidak dikenal” untuk V2RayRiswanTSM, lalu tekan Update lagi</string>
 
     <string name="title_policy_group_type">Policy group type</string>
     <string name="title_policy_group_subscription_id">From subscription group</string>

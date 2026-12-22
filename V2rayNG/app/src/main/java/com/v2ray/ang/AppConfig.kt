@@ -135,13 +135,24 @@ object AppConfig {
     const val GITHUB_RAW_URL = "https://raw.githubusercontent.com"
     const val GITHUB_DOWNLOAD_URL = "$GITHUB_URL/%s/releases/latest/download"
     const val ANDROID_PACKAGE_NAME_LIST_URL = "$GITHUB_RAW_URL/2dust/androidpackagenamelist/master/proxy.txt"
-    const val APP_URL = "$GITHUB_URL/2dust/v2rayNG"
-    const val APP_API_URL = "https://api.github.com/repos/2dust/v2rayNG/releases"
+    const val APP_URL = "$GITHUB_URL/Ris-Project/xray-client"
+    const val APP_API_URL = "https://api.github.com/repos/Ris-Project/xray-client/releases"
     const val APP_ISSUES_URL = "$APP_URL/issues"
     const val APP_WIKI_MODE = "$APP_URL/wiki/Mode"
-    const val APP_PRIVACY_POLICY = "$GITHUB_RAW_URL/2dust/v2rayNG/master/CR.md"
+    const val APP_PRIVACY_POLICY = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/README.md"
     const val APP_PROMOTION_URL = "aHR0cHM6Ly85LjIzNDQ1Ni54eXovYWJjLmh0bWw="
     const val TG_CHANNEL_URL = "https://t.me/github_2dust"
+
+    /** Brand (RiswanTSM) links. */
+    const val WA_CHANNEL_URL = "https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d"
+    const val DEVELOPER_WA_URL = "https://wa.me/6285888801241"
+
+    /** Admin-managed automatic config source (edit configs/config.txt in the repo). */
+    const val ADMIN_CONFIG_SUB_ID = "admin-config-v2rayriswantsm"
+    const val ADMIN_CONFIG_SUB_REMARKS = "Config Admin RiswanTSM"
+    const val ADMIN_CONFIG_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/config.txt"
+    const val ADMIN_SUB_FORCE_UPDATE_THROTTLE_MS = 10 * 60 * 1000L
+
     const val DELAY_TEST_URL = "https://www.gstatic.com/generate_204"
     const val DELAY_TEST_URL2 = "https://www.google.com/generate_204"
     const val OBSERVATORY_LEAST_PING_INTERVAL = "3m"

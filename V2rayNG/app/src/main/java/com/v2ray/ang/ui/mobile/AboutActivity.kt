@@ -30,6 +30,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.ui.TranslatorsActivity
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
@@ -37,6 +38,7 @@ import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
+import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.AboutViewModel
 
 class AboutActivity : BaseComponentActivity() {
@@ -104,9 +106,15 @@ fun AboutScreen(
                 onClick = { viewModel.openIssuesUrl(context) }
             )
             SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_telegram_24dp),
-                title = stringResource(R.string.title_tg_channel),
-                onClick = { viewModel.openTelegramChannelUrl(context) }
+                icon = painterResource(R.drawable.ic_promotion_24dp),
+                title = stringResource(R.string.brand_wa_channel_label),
+                onClick = { Utils.openUri(context, AppConfig.WA_CHANNEL_URL) }
+            )
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_feedback_24dp),
+                title = stringResource(R.string.brand_developer),
+                subtitle = stringResource(R.string.brand_developer_wa),
+                onClick = { Utils.openUri(context, AppConfig.DEVELOPER_WA_URL) }
             )
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_privacy_24dp),
