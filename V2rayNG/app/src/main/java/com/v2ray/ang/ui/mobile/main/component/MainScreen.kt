@@ -372,58 +372,59 @@ fun MainScreen(
         }
     }
 
-    @Composable
-    private fun BrandBanner(
-        onJoinChannel: () -> Unit,
-        onDonate: () -> Unit
+}
+
+@Composable
+private fun BrandBanner(
+    onJoinChannel: () -> Unit,
+    onDonate: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(
-                    painter = painterResource(R.drawable.brand_logo),
-                    contentDescription = null,
-                    modifier = Modifier.size(42.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painter = painterResource(R.drawable.brand_logo),
+                contentDescription = null,
+                modifier = Modifier.size(42.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
                 )
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = stringResource(R.string.brand_tagline),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                Text(
+                    text = stringResource(R.string.brand_tagline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                TextButton(onClick = onDonate) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_donate_24dp),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.brand_donate_button), style = MaterialTheme.typography.labelLarge)
-                }
-                TextButton(onClick = onJoinChannel) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_promotion_24dp),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.brand_join_wa_channel), style = MaterialTheme.typography.labelLarge)
-                }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
+        ) {
+            TextButton(onClick = onDonate) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_donate_24dp),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.brand_donate_button), style = MaterialTheme.typography.labelLarge)
+            }
+            TextButton(onClick = onJoinChannel) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_promotion_24dp),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.brand_join_wa_channel), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
