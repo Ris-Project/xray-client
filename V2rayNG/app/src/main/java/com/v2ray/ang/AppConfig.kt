@@ -148,7 +148,7 @@ object AppConfig {
     const val DEVELOPER_WA_URL = "https://wa.me/6285888801241"
 
     /**
-     * Admin-managed automatic config sources (edit configs/*.txt in the repo).
+     * Admin-managed automatic config sources (edit the files in the configs folder of the repo).
      * Two built-in methods: Config Premium (default) and Config Gratis (Admin RiswanTSM).
      */
     const val PREMIUM_CONFIG_SUB_ID = "premium-config-v2rayriswantsm"
