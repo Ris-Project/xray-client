@@ -89,35 +89,35 @@ class VpnController extends ChangeNotifier {
       notifyListeners();
     });
     await refreshServers();
-    // ==== TUNING KELAJUAN & PING (target ping < 100 ms, no lag video) ====
-    // Semua aturan di bawah di-set sekali saat aplikasi dibuka:
+    // ==== SETUP JARINGAN — mengikuti pengaturan bawaan aplikasi tunnel
+    // yang TERBUKTI jalan (SFA / NekoBox / Hiddify), bukan tambalan ====
     //
-    // 1. PAKSA IPv4 — server tunnel (VLESS via CDN) dan banyak jaringan
-    //    seluler tidak punya IPv6 yang benar-benar bisa dipakai. Dengan
-    //    default `dual`, aplikasi bisa tampak "terhubung" tetapi trafik
-    //    menuju alamat IPv6 timeout sehingga terasa tidak bisa internetan.
-    //    Mode `ipv4` membuat DNS hanya menjawab IPv4 dan koneksi IPv6
-    //    langsung ditolak, jadi aplikasi langsung pakai IPv4.
+    // 1. FAKE-IP — semua jawaban DNS diberikan instan dari cache lokal
+    //    (198.18.0.0/15) dan NAMA DOMAIN dikirim ke server tunnel
+    //    (resolusi dilakukan di sisi server, persis seperti v2rayNG /
+    //    NekoBox). Dengan ini DNS TIDAK lagi bergantung pada jalur DNS
+    //    lewat tunnel yang bisa mati di server tertentu — penyebab paling
+    //    sering status "connected" tapi situs/YouTube tidak membuka.
+    //    Bonus: koneksi ke CDN video dipilih oleh server (geolokasi
+    //    server), bukan oleh resolver 1.1.1.1.
     //
-    // 2. DNS — TIDAK diganti (pakai default plugin = DoH
-    //    https://1.1.1.1/dns-query lewat tunnel, berbasis TCP). PENTING:
-    //    v1.0.5 sempat memakai DNS UDP polos 1.1.1.1:53 lewat tunnel, tapi
-    //    banyak server VLESS+WS via CDN TIDAK mendukung UDP-over-TCP.
-    //    Akibatnya DNS mati diam-diam: status "connected" tapi SEMUA situs
-    //    dan YouTube tidak bisa dibuka karena nama domain gagal
-    //    di-resolve. Resolver bawaan (DoH/TCP) selalu jalan di semua
-    //    server, jadi dikembalikan ke default.
+    // 2. STRICT_ROUTE OFF — default aplikasi tunnel yang jalan. Ketat
+    //    (true) membuat sebagian perangkat/jaringan seluler (464xlat,
+    //    DNS operator) kehilangan koneksi untuk sebagian aplikasi.
     //
-    // 3. BLOKIR QUIC (UDP 443 / HTTP-3) — QUIC lewat tunnel VLESS+WS via
-    //    CDN sering berasap/lossy (atau bahkan mati karena UDP tidak
-    //    didukung) sehingga YouTube & TikTok buffering. Diblokir, aplikasi
-    //    video LANGSUNG jatuh ke HTTP/2 over TCP yang selalu stabil
-    //    melalui tunnel -> streaming halus tanpa lag.
+    // 3. QUIC (HTTP/3) TIDAK diblokir & dual-stack — sejak v1.0.5 QUIC
+    //    diblokir dan IPv6 ditolak, padahal di aplikasi lain (dengan akun
+    //    yang sama) YouTube berjalan lewat QUIC. Keduanya dikembalikan ke
+    //    default. Jika UDP tidak dirusak server, YouTube langsung pakai
+    //    QUIC; jika rusak, YouTube otomatis jatuh ke TCP (teruji kirim
+    //    ~3 MB/s lewat config yang sama).
+    _box.configOptions = const SingBoxConfigOptions(
+      dns: SingBoxDnsOptions(fakeIp: true),
+      tun: SingBoxTunOptions(strictRoute: false),
+    );
     try {
       await _box.updateRoutingRules(
         (rules) => rules.copyWith(
-          ipVersion: SingBoxIpVersion.ipv4,
-          blockQuic: true,
           // Aplikasi ini sendiri TIDAK masuk tunnel (TUN exclude_package):
           // fetch daftar server admin berjalan langsung lewat internet
           // normal, sehingga "Update server" tetap berhasil bahkan saat
@@ -159,7 +159,12 @@ class VpnController extends ChangeNotifier {
       try {
         final content = await _loadDefaultServersAsset();
         if (content.isNotEmpty) {
-          final imported = await _box.importServerConfigs(content);
+          // Tag 'admin': profil dari file bawaan ikut dikelola sinkronisasi
+          // (dihapus/diganti otomatis saat admin memperbarui daftar).
+          final imported = await _box.importServerConfigs(
+            content,
+            subscriptionId: adminSubscriptionId,
+          );
           if (imported.isNotEmpty && activeServer == null) {
             await _box.setActiveServerConfig(imported.first.id);
           }
@@ -201,17 +206,25 @@ class VpnController extends ChangeNotifier {
   }
 
   /// Sinkronkan daftar server dengan daftar terbaru dari admin
-  /// ([remoteServersUrl]) — MENGANTIKAN seluruh daftar, bukan hanya
-  /// menambah.
+  /// ([remoteServersUrl]) — MENGANTIKAN daftar milik admin di perangkat.
+  ///
+  /// Perbandingan memakai SIDIK JARI link penuh (uuid, host, port, path,
+  /// semua param — tanpa nama). Akibatnya admin boleh mengganti ISI link
+  /// dengan nama yang sama (rotasi UUID/path yang lazim pada penyedia
+  /// server): profil lama terdeteksi versi lama, dihapus, dan profil baru
+  /// masuk otomatis — tidak ada lagi server mati yang bertahan diam-diam.
   ///
   /// Langkahnya:
-  /// 1. Semua link dari daftar admin yang belum ada di perangkat diimport.
-  /// 2. Semua profil lama yang TIDAK ada lagi di daftar admin dihapus
-  ///    otomatis — begitu admin memperbarui server, server lama lenyap
-  ///    sendiri dan aplikasi tidak pernah tersambung ke server mati.
-  /// 3. Jika daftar berubah, server pertama di daftar admin dijadikan
-  ///    server aktif (mengikuti config terbaru admin). Jika tunnel sedang
-  ///    tersambung, koneksi di-restart agar langsung memakai server baru.
+  /// 1. Link admin yang belum ada di perangkat diimport (ditandai milik
+  ///    admin lewat [adminSubscriptionId]).
+  /// 2. Profil lama perangkat yang cocok dengan link admin diadopsi
+  ///    (ditandai admin) supaya ikut terkelola mulai sekarang.
+  /// 3. Profil milik admin yang tidak ada lagi di daftar terbaru DIHAPUS
+  ///    otomatis — server lama lenyap sendiri, aplikasi tidak pernah
+  ///    tersambung ke server mati.
+  /// 4. Pilihan server aktif dipertahankan bila profilnya masih ada. Jika
+  ///    server aktif terhapus (diganti admin), server pertama daftar
+  ///    terbaru dijadikan aktif dan tunnel yang sedang jalan di-restart.
   ///
   /// Mengembalikan `(jumlahDitambahkan, jumlahDihapus)`. Melempar exception
   /// jika jaringan gagal.
@@ -219,23 +232,44 @@ class VpnController extends ChangeNotifier {
     if (updatingServers) return (0, 0);
     updatingServers = true;
     notifyListeners();
+    final activeIdBefore = activeServer?.id;
     try {
       final content = await _fetchRemoteServers();
       if (content.isEmpty) return (0, 0);
 
-      final remoteIdentities = remoteIdentitiesOf(content);
-
-      // 1) Import link admin yang belum ada di perangkat.
-      var added = 0;
-      final known = servers.map((c) => configIdentity(c)).toSet();
+      // Semua outbound dari daftar admin (link per baris, base64,
+      // subscription), urut sesuai file.
+      final remoteOutbounds = _parseRemoteOutbounds(content);
+      final remoteFingerprints = <String>[]; // urut, unik
+      final remoteLegacyIdentities = <String>{};
+      for (final outbound in remoteOutbounds) {
+        final fingerprint = outboundFingerprint(outbound.json);
+        if (fingerprint != null && !remoteFingerprints.contains(fingerprint)) {
+          remoteFingerprints.add(fingerprint);
+        }
+      }
       for (final line in content.split('\n')) {
-        final identity = linkIdentity(line);
-        if (identity == null || known.contains(identity)) continue;
+        final legacy = linkIdentity(line.trim());
+        if (legacy != null) remoteLegacyIdentities.add(legacy);
+      }
+
+      // 1) Import link admin yang belum ada di perangkat (dedup pakai
+      //    sidik jari penuh — ganti UUID/path dengan nama sama terdeteksi).
+      var added = 0;
+      final known = {
+        for (final config in servers) ?configFingerprint(config),
+      };
+      for (final outbound in remoteOutbounds) {
+        final fingerprint = outboundFingerprint(outbound.json);
+        if (fingerprint == null || known.contains(fingerprint)) continue;
         try {
-          final imported = await _box.importServerConfigs(line);
+          final imported = await _box.importServerConfigs(
+            SingBoxShareLink.toLink(outbound.json),
+            subscriptionId: adminSubscriptionId,
+          );
           if (imported.isNotEmpty) {
             added++;
-            known.add(identity);
+            known.add(fingerprint);
           }
         } on SingBoxException {
           // Link tidak valid / format tidak didukung — lewati.
@@ -243,9 +277,34 @@ class VpnController extends ChangeNotifier {
       }
       await refreshServers();
 
-      // 2) Hapus profil lama yang tidak ada lagi di daftar admin.
+      // 2) Adopsi profil legacy dari versi lama aplikasi: profil yang cocok
+      //    dengan link admin (sidik jari ATAU nama|host|port) ditandai
+      //    milik admin supaya sinkronisasi berikutnya mengelolanya.
+      var adopted = false;
+      for (final config in servers) {
+        if (config.subscriptionId != null) continue;
+        final matchesAdmin =
+            remoteLegacyIdentities.contains(configIdentity(config)) ||
+            remoteFingerprints.contains(configFingerprint(config));
+        if (!matchesAdmin) continue;
+        try {
+          await _box.updateServerConfig(_taggedAdmin(config));
+          adopted = true;
+        } on SingBoxException {
+          // Profil bermasalah diabaikan.
+        }
+      }
+      if (adopted) await refreshServers();
+
+      // 3) Hapus profil milik admin yang tidak ada lagi di daftar terbaru
+      //    — termasuk profil legacy yang diadopsi di langkah 2 lalu diganti
+      //    admin dengan isi link baru (rotasi UUID/path).
       var removed = 0;
-      for (final id in staleConfigIds(servers, remoteIdentities)) {
+      for (final id in staleAdminConfigIds(
+        servers,
+        remoteFingerprints: remoteFingerprints.toSet(),
+        remoteLegacyIdentities: remoteLegacyIdentities,
+      )) {
         try {
           await _box.removeServerConfig(id);
           removed++;
@@ -256,14 +315,16 @@ class VpnController extends ChangeNotifier {
       }
       await refreshServers();
 
-      // 3) Ikuti daftar admin: server pertama daftar terbaru dijadikan
-      //    server aktif.
-      final changed = added > 0 || removed > 0;
-      if (changed) {
+      // 4) Pertahankan pilihan server aktif; hanya pindah bila profil
+      //    server aktif terhapus dari daftar admin.
+      final activeStillExists =
+          activeIdBefore != null &&
+          servers.any((config) => config.id == activeIdBefore);
+      if ((added > 0 || removed > 0) && !activeStillExists) {
         SingBoxServerConfig? pick;
-        for (final identity in remoteIdentities) {
+        for (final fingerprint in remoteFingerprints) {
           for (final config in servers) {
-            if (configIdentity(config) == identity) {
+            if (configFingerprint(config) == fingerprint) {
               pick = config;
               break;
             }
@@ -271,7 +332,7 @@ class VpnController extends ChangeNotifier {
           if (pick != null) break;
         }
         pick ??= servers.isEmpty ? null : servers.first;
-        if (pick != null && activeServer?.id != pick.id) {
+        if (pick != null && pick.id != activeIdBefore) {
           await _box.setActiveServerConfig(pick.id);
           await refreshServers();
           // Tunnel sedang jalan? Restart diam-diam agar langsung memakai
@@ -311,7 +372,82 @@ class VpnController extends ChangeNotifier {
     }
   }
 
+  /// Tag subscription yang menandai profil sebagai MILIK ADMIN — hanya
+  /// profil bertag inilah yang dihapus otomatis saat sinkronisasi.
+  static const String adminSubscriptionId = 'admin';
+
+  /// Salinan [config] bertanda milik admin (untuk adopsi profil legacy).
+  static SingBoxServerConfig _taggedAdmin(SingBoxServerConfig config) =>
+      SingBoxServerConfig(
+        id: config.id,
+        name: config.name,
+        config: config.config,
+        protocol: config.protocol,
+        server: config.server,
+        port: config.port,
+        enabled: config.enabled,
+        link: config.link,
+        subscriptionId: adminSubscriptionId,
+      );
+
+  /// Parse seluruh isi daftar admin menjadi outbound (link per baris,
+  /// blob base64, JSON). Baris tidak valid dilewati; gagal total
+  /// mengembalikan daftar kosong.
+  static List<SingBoxOutbound> _parseRemoteOutbounds(String content) {
+    try {
+      return SingBoxShareLink.parseSubscription(content);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Sidik jari SEBUAH OUTBOUND: JSON dinormalisasi (kunci terurut,
+  /// `tag`/nama dibuang) sehingga link yang isinya sama menghasilkan
+  /// string yang sama, dan perubahan UUID/host/port/path/param TERDETEKSI
+  /// meski nama servernya sama. Nama sengaja diabaikan: ganti nama saja
+  /// tidak perlu membuat profil baru.
+  static String? outboundFingerprint(Map<String, dynamic> outbound) {
+    try {
+      final withoutTag = Map<String, dynamic>.of(outbound)..remove('tag');
+      return jsonEncode(_canonicalJson(withoutTag));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Sidik jari link admin; null bila link tidak dapat diparse.
+  static String? linkFingerprint(String link) {
+    final outbound = SingBoxShareLink.tryParse(link);
+    if (outbound == null) return null;
+    return outboundFingerprint(outbound.json);
+  }
+
+  /// Sidik jari profil tersimpan; null untuk config penuh (bukan outbound
+  /// tunggal) karena profil semacam itu tidak bisa dibandingkan dengan
+  /// link admin.
+  static String? configFingerprint(SingBoxServerConfig config) {
+    final outbound = config.outbound;
+    if (outbound == null) return null;
+    return outboundFingerprint(outbound);
+  }
+
+  /// Salin JSON dengan kunci Map terurut agar jsonEncode stabil.
+  static Object? _canonicalJson(dynamic value) {
+    if (value is Map) {
+      final keys = value.keys.map((key) => '$key').toList()..sort();
+      return {
+        for (final key in keys) key: _canonicalJson(value[key]),
+      };
+    }
+    if (value is List) return [for (final item in value) _canonicalJson(item)];
+    return value;
+  }
+
   /// Identitas ringkas profil tersimpan: `nama|host|port`.
+  ///
+  /// Dipakai hanya untuk ADOPSI profil legacy dari versi lama aplikasi
+  /// (yang belum punya sidik jari); perbandingan utama memakai
+  /// [configFingerprint].
   static String configIdentity(SingBoxServerConfig c) =>
       '${c.name}|${c.server}|${c.port}';
 
@@ -355,15 +491,48 @@ class VpnController extends ChangeNotifier {
     return identities;
   }
 
-  /// Id profil yang sudah TIDAK ADA di daftar admin — profil inilah yang
-  /// dihapus otomatis saat sinkronisasi.
-  static List<String> staleConfigIds(
-    List<SingBoxServerConfig> configs,
-    Set<String> remoteIdentities,
-  ) => [
+  /// Sidik jari semua link valid dalam teks daftar admin, urut sesuai
+  /// file, duplikat dibuang. Dipakai untuk mendeteksi server baru/lama
+  /// dan perubahan isi link.
+  static List<String> remoteFingerprintsOf(String content) {
+    final fingerprints = <String>[];
+    for (final outbound in _parseRemoteOutbounds(content)) {
+      final fingerprint = outboundFingerprint(outbound.json);
+      if (fingerprint != null && !fingerprints.contains(fingerprint)) {
+        fingerprints.add(fingerprint);
+      }
+    }
+    return fingerprints;
+  }
+
+  /// Id profil yang DIHAPUS otomatis saat sinkronisasi: profil milik admin
+  /// ([adminSubscriptionId]) yang sidik jarinya tidak ada di daftar
+  /// terbaru, PLUS profil legacy tanpa tanda yang identitasnya
+  /// (nama|host|port) masih ada di daftar admin tapi isinya sudah diganti
+  /// (admin merotasi UUID/path pada link bernama sama). Profil tanpa
+  /// hubungan apa pun dengan daftar admin dibiarkan.
+  static List<String> staleAdminConfigIds(
+    List<SingBoxServerConfig> configs, {
+    required Set<String> remoteFingerprints,
+    required Set<String> remoteLegacyIdentities,
+  }) => [
     for (final config in configs)
-      if (!remoteIdentities.contains(configIdentity(config))) config.id,
+      if (_isAdminStale(config, remoteFingerprints, remoteLegacyIdentities))
+        config.id,
   ];
+
+  static bool _isAdminStale(
+    SingBoxServerConfig config,
+    Set<String> remoteFingerprints,
+    Set<String> remoteLegacyIdentities,
+  ) {
+    final fingerprint = configFingerprint(config);
+    if (fingerprint != null && remoteFingerprints.contains(fingerprint)) {
+      return false; // masih ada di daftar admin terbaru.
+    }
+    if (config.subscriptionId == adminSubscriptionId) return true;
+    return remoteLegacyIdentities.contains(configIdentity(config));
+  }
 
   /// Ping otomatis sekali setelah tunnel tersambung (best-effort).
   Future<void> _autoPing() async {
