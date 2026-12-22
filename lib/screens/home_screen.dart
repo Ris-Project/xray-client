@@ -472,75 +472,45 @@ class _ServerInfoCard extends StatelessWidget {
           const SizedBox(width: 10),
           Container(width: 1, height: 44, color: Colors.white24),
           const SizedBox(width: 12),
-          // Kartu ping BISA DIKLIK: setiap ketukan mengukur ulang latency
-          // ke server aktif dan angka ms di bawah langsung diperbarui.
-          // Saat pengukuran berjalan, angka diganti ikon berputar.
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap:
-                controller.pinging ||
-                    controller.state.status !=
-                        SingBoxConnectionStatus.connected
-                ? null
-                : () => controller.pingActive(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.signal_cellular_alt,
-                      size: 18,
-                      color: ping != null && ping.success
-                          ? const Color(0xFF22C55E)
-                          : Colors.white54,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.signal_cellular_alt,
+                    size: 18,
+                    color: ping != null && ping.success
+                        ? const Color(0xFF22C55E)
+                        : Colors.white54,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Ping',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: Colors.white.withValues(alpha: 0.65),
                     ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Ping',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.65),
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.refresh,
-                      size: 14,
-                      color: Colors.white.withValues(alpha: 0.55),
-                    ),
-                  ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                ping == null
+                    ? '-'
+                    : ping.success
+                    ? formatLatency(ping.ping)
+                    : 'Gagal',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: ping != null && ping.success
+                      ? const Color(0xFF4ADE80)
+                      : Colors.white70,
                 ),
-                const SizedBox(height: 2),
-                SizedBox(
-                  height: 20,
-                  child: controller.pinging
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Color(0xFF38BDF8),
-                          ),
-                        )
-                      : Text(
-                          ping == null
-                              ? '-'
-                              : ping.success
-                              ? formatLatency(ping.ping)
-                              : 'Gagal',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: ping != null && ping.success
-                                ? const Color(0xFF4ADE80)
-                                : Colors.white70,
-                          ),
-                        ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
           const Icon(Icons.chevron_right, color: Colors.white54),
         ],
