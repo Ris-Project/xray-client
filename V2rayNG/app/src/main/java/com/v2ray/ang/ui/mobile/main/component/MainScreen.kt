@@ -393,7 +393,8 @@ private fun BrandBanner(
                 Text(
                     text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
                     text = stringResource(R.string.brand_tagline),
@@ -410,19 +411,29 @@ private fun BrandBanner(
                 Icon(
                     painter = painterResource(R.drawable.ic_donate_24dp),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.brand_donate_button), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(R.string.brand_donate_button),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
             TextButton(onClick = onJoinChannel) {
                 Icon(
                     painter = painterResource(R.drawable.ic_promotion_24dp),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.brand_join_wa_channel), style = MaterialTheme.typography.labelLarge)
+                Text(
+                    stringResource(R.string.brand_join_wa_channel),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
         }
     }

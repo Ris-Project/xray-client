@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -113,7 +114,7 @@ private val ArtBackdropColors = DarkColor.copy(
     primary = Color(0xFF8AB4F8), // Neon blue accent (buttons, badges) matching the artwork
     onBackground = Color(0xFFFFFFFF), // Pure white
     onSurface = Color(0xFFFFFFFF), // Pure white main text
-    onSurfaceVariant = Color(0xFFB8C9DA), // Bright cool gray for secondary text
+    onSurfaceVariant = Color(0xFFFFFFFF), // Pure white secondary text
     outlineVariant = Color(0xFF6B7A8C), // Hairline borders that stay visible on black
 )
 
@@ -260,10 +261,15 @@ fun ArtBackdropTheme(content: @Composable () -> Unit) {
             }
         }
     }
-    MaterialTheme(
-        colorScheme = ArtBackdropColors,
-        typography = BoldTypography
-    ) {
-        content()
+    // White default content color: every text or icon that does not set an explicit
+    // color (banner title, kebab icons, ...) renders bright on the black artwork
+    // instead of falling back to black.
+    CompositionLocalProvider(LocalContentColor provides ArtBackdropColors.onSurface) {
+        MaterialTheme(
+            colorScheme = ArtBackdropColors,
+            typography = BoldTypography
+        ) {
+            content()
+        }
     }
 }
