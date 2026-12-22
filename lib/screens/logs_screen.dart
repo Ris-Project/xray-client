@@ -11,9 +11,10 @@ import '../services/vpn_controller.dart';
 ///     [03:37:28] Start service
 ///     [03:37:28] Bind SOCKS port 1080
 ///
-/// Setiap baris diawali jam `[HH:MM:SS]`, lalu isi pesannya — TANPA label
-/// level (`[ERROR]` / `[WARN]`) di depan dan tanpa warna merah, supaya
-/// tampilan log selalu rapi dan tidak menganggu pengguna.
+/// - Setiap baris diawali jam `[HH:MM:SS]`, tanpa label level
+///   (`[ERROR]` / `[WARN]`) dan tanpa warna merah, supaya log selalu rapi.
+/// - Event APLIKASI (berhasil tersambung / terputus) muncul dengan pesan
+///   khas "Diconect ke Xray Tunnel RiswanTSM" dalam warna KUNING.
 class LogsScreen extends StatefulWidget {
   const LogsScreen({super.key, required this.controller});
 
@@ -26,6 +27,9 @@ class LogsScreen extends StatefulWidget {
 class _LogsScreenState extends State<LogsScreen> {
   /// Scroll otomatis ke baris log terbaru (paling bawah), gaya log aplikasi.
   final ScrollController _scroll = ScrollController();
+
+  /// Warna kuning untuk pesan event aplikasi (konek / disconnect).
+  static const Color _eventYellow = Color(0xFFFFEB3B);
 
   /// Pesan engine yang TIDAK perlu ditampilkan agar log tetap bersih:
   /// noise ping/latency probe dan pesan rutin probe server.
@@ -58,9 +62,22 @@ class _LogsScreenState extends State<LogsScreen> {
     return '${two(at.hour)}:${two(at.minute)}:${two(at.second)}';
   }
 
-  /// Baris log yang bersih: buang noise ping/probe supaya layar log
-  /// hanya berisi pesan penting (start/stop service, koneksi, dll).
+  /// TRUE jika baris log adalah noise ping/probe yang mau disembunyikan.
   bool _isNoise(SingBoxLogEntry entry) => _noise.hasMatch(entry.plainMessage);
+
+  /// Gabungan log engine + event aplikasi (konek/disconnect), urut waktu.
+  ///
+  /// PERBAIKAN v1.0.7: sebelumnya filter noise TERBALIK
+  /// (`.where(_isNoise)`) sehingga hampir semua log tersaring habis dan
+  /// halaman selalu tampak "Belum ada log" walau engine berjalan. Sekarang
+  /// baris noise yang dibuang, log biasa tetap tampil.
+  List<SingBoxLogEntry> _mergedEntries(List<SingBoxLogEntry> engine) {
+    final merged = <SingBoxLogEntry>[
+      ...engine.where((entry) => !_isNoise(entry)),
+      ...widget.controller.appLogEvents,
+    ]..sort((a, b) => a.receivedAt.compareTo(b.receivedAt));
+    return merged;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -85,60 +102,79 @@ class _LogsScreenState extends State<LogsScreen> {
           ),
         ],
       ),
-      body: StreamBuilder<List<SingBoxLogEntry>>(
-        stream: SingBox.instance.watchLogBuffer(maxEntries: 500),
-        builder: (context, snapshot) {
-          final entries = (snapshot.data ?? const <SingBoxLogEntry>[])
-              .where(_isNoise)
-              .toList(growable: false);
-          if (entries.isEmpty) {
-            return Center(
-              child: Text(
-                'Belum ada log.\nLog muncul saat engine berjalan.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
+      // ListenableBuilder: rebuild juga saat controller menambah event
+      // aplikasi (konek / disconnect) supaya pesan kuning langsung muncul.
+      body: ListenableBuilder(
+        listenable: widget.controller,
+        builder: (context, _) => StreamBuilder<List<SingBoxLogEntry>>(
+          stream: SingBox.instance.watchLogBuffer(maxEntries: 500),
+          builder: (context, snapshot) {
+            final entries = _mergedEntries(
+              snapshot.data ?? const <SingBoxLogEntry>[],
             );
-          }
-          _autoScroll();
-          return ListView.separated(
-            controller: _scroll,
-            padding: const EdgeInsets.all(12),
-            itemCount: entries.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final entry = entries[index];
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      // Jam kejadian: [HH:MM:SS] — seperti contoh log admin.
-                      TextSpan(
-                        text: '[${_clock(entry.receivedAt)}] ',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.55),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      // Isi pesan: satu warna bersih tanpa label level,
-                      // jadi tidak ada tulisan "ERROR" di layar log.
-                      TextSpan(
-                        text: entry.plainMessage,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.92),
-                        ),
-                      ),
-                    ],
+            // Identitas baris event aplikasi (untuk warna kuning).
+            final appEvents = Set<SingBoxLogEntry>.identity()
+              ..addAll(widget.controller.appLogEvents);
+            if (entries.isEmpty) {
+              return Center(
+                child: Text(
+                  'Belum ada log.\nLog muncul saat engine berjalan.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
                 ),
               );
-            },
-          );
-        },
+            }
+            _autoScroll();
+            return ListView.separated(
+              controller: _scroll,
+              padding: const EdgeInsets.all(12),
+              itemCount: entries.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final entry = entries[index];
+                final isAppEvent = appEvents.contains(entry);
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        // Jam kejadian: [HH:MM:SS] — seperti contoh log admin.
+                        TextSpan(
+                          text: '[${_clock(entry.receivedAt)}] ',
+                          style: TextStyle(
+                            color: isAppEvent
+                                ? _eventYellow.withValues(alpha: 0.75)
+                                : Colors.white.withValues(alpha: 0.55),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        // Isi pesan: putih bersih untuk log engine, KUNING
+                        // untuk event aplikasi (konek / disconnect).
+                        TextSpan(
+                          text: entry.plainMessage,
+                          style: TextStyle(
+                            color: isAppEvent
+                                ? _eventYellow
+                                : Colors.white.withValues(alpha: 0.92),
+                            fontWeight: isAppEvent
+                                ? FontWeight.w800
+                                : FontWeight.normal,
+                          ),
+                        ),
+                      ],
+                    ),
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

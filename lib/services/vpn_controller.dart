@@ -69,6 +69,13 @@ class VpnController extends ChangeNotifier {
   /// mencegah klik ganda saat pengukuran masih berjalan.
   bool pinging = false;
 
+  /// Log event APLIKASI (bukan log engine): pesan status seperti
+  /// "Diconect ke Xray Tunnel RiswanTSM" saat berhasil tersambung dan
+  /// "Disconnect — Xray Tunnel RiswanTSM" saat terputus. Ditampilkan
+  /// dengan warna KUNING di halaman Log Engine. Disimpan di controller
+  /// supaya tetap muncul walau halaman log dibuka belakangan.
+  final List<SingBoxLogEntry> appLogEvents = [];
+
   StreamSubscription<SingBoxConnectionState>? _stateSub;
   StreamSubscription<SingBoxConnectionStats>? _statsSub;
 
@@ -81,7 +88,13 @@ class VpnController extends ChangeNotifier {
       // Ping otomatis sekali tepat setelah tersambung, supaya kartu server
       // di beranda langsung menampilkan latency (gaya aplikasi premium).
       if (s.status == SingBoxConnectionStatus.connected && !wasActive) {
+        // Pesan kuning di Log Engine saat berhasil tersambung.
+        _addAppEvent('Diconect ke Xray Tunnel RiswanTSM');
         unawaited(_autoPing());
+      } else if (s.status == SingBoxConnectionStatus.disconnected &&
+          wasActive) {
+        // Pesan kuning di Log Engine saat koneksi diputus.
+        _addAppEvent('Disconnect — Xray Tunnel RiswanTSM');
       }
     });
     _statsSub = _box.watchConnectionStats().listen((s) {
@@ -99,19 +112,24 @@ class VpnController extends ChangeNotifier {
     //    Mode `ipv4` membuat DNS hanya menjawab IPv4 dan koneksi IPv6
     //    langsung ditolak, jadi aplikasi langsung pakai IPv4.
     //
-    // 2. DNS TERCEPAT — pakai resolver publik Cloudflare 1.1.1.1 dan
-    //    1.0.0.1 (sama seperti aplikasi referensi). Resolusi nama yang
-    //    cepat mempercepat buka halaman & mulai putar video.
+    // 2. DNS — TIDAK diganti (pakai default plugin = DoH
+    //    https://1.1.1.1/dns-query lewat tunnel, berbasis TCP). PENTING:
+    //    v1.0.5 sempat memakai DNS UDP polos 1.1.1.1:53 lewat tunnel, tapi
+    //    banyak server VLESS+WS via CDN TIDAK mendukung UDP-over-TCP.
+    //    Akibatnya DNS mati diam-diam: status "connected" tapi SEMUA situs
+    //    dan YouTube tidak bisa dibuka karena nama domain gagal
+    //    di-resolve. Resolver bawaan (DoH/TCP) selalu jalan di semua
+    //    server, jadi dikembalikan ke default.
     //
     // 3. BLOKIR QUIC (UDP 443 / HTTP-3) — QUIC lewat tunnel VLESS+WS via
-    //    CDN sering berasap/lossy sehingga YouTube & TikTok buffering.
-    //    Diblokir, aplikasi video otomatis memakai HTTP/2 over TCP yang
-    //    jauh lebih stabil melalui tunnel -> streaming halus tanpa lag.
+    //    CDN sering berasap/lossy (atau bahkan mati karena UDP tidak
+    //    didukung) sehingga YouTube & TikTok buffering. Diblokir, aplikasi
+    //    video LANGSUNG jatuh ke HTTP/2 over TCP yang selalu stabil
+    //    melalui tunnel -> streaming halus tanpa lag.
     try {
       await _box.updateRoutingRules(
         (rules) => rules.copyWith(
           ipVersion: SingBoxIpVersion.ipv4,
-          dnsServers: const ['1.1.1.1', '1.0.0.1'],
           blockQuic: true,
         ),
       );
@@ -277,6 +295,23 @@ class VpnController extends ChangeNotifier {
     } catch (_) {
       // Abaikan kegagalan ping otomatis; pengguna tetap bisa ping manual.
     }
+  }
+
+  /// Simpan pesan event aplikasi (konek / disconnect) ke daftar log kustom
+  /// yang tampil KUNING di halaman Log Engine.
+  void _addAppEvent(String message) {
+    appLogEvents.add(
+      SingBoxLogEntry(
+        level: SingBoxLogLevel.info,
+        message: message,
+        receivedAt: DateTime.now(),
+      ),
+    );
+    // Batasi jumlah event supaya daftar tidak tumbuh tanpa batas.
+    if (appLogEvents.length > 200) {
+      appLogEvents.removeRange(0, appLogEvents.length - 200);
+    }
+    notifyListeners();
   }
 
   /// Muat ulang daftar server dan server aktif dari penyimpanan plugin.
