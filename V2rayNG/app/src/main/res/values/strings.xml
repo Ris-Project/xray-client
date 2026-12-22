@@ -329,6 +329,7 @@
     <string name="brand_developer" translatable="false">Developer RiswanTSM</string>
     <string name="brand_developer_wa" translatable="false">WA 085888801241</string>
     <string name="brand_wa_channel_label" translatable="false">Gabung Channel WhatsApp V2RayRiswanTSM</string>
+    <string name="brand_empty_config_hint" translatable="false">Menunggu config dari admin…\nConfig akan terisi otomatis (Config Premium &amp; Config Gratis RiswanTSM)</string>
 
     <string name="title_pref_auto_update_subscription">Automatically update subscriptions</string>
     <string name="summary_pref_auto_update_subscription">Update your subscriptions automatically at set intervals in the background. Depending on the device, this feature may not always work</string>

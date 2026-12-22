@@ -1159,7 +1159,12 @@ class MainViewModel(
                 }
             )
         }
-        result += MmkvManager.decodeSubscriptions()
+        // Built-in admin methods first: Config Premium (default), then Config Gratis.
+        val subscriptions = MmkvManager.decodeSubscriptions()
+        val builtinOrder = listOf(AppConfig.PREMIUM_CONFIG_SUB_ID, AppConfig.ADMIN_CONFIG_SUB_ID)
+        result += subscriptions.sortedBy { cached ->
+            builtinOrder.indexOf(cached.guid).let { if (it >= 0) it else builtinOrder.size }
+        }
         return result
     }
 

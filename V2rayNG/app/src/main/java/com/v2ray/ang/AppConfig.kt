@@ -147,10 +147,16 @@ object AppConfig {
     const val WA_CHANNEL_URL = "https://whatsapp.com/channel/0029Vb96X3y3gvWdvI5MmU3d"
     const val DEVELOPER_WA_URL = "https://wa.me/6285888801241"
 
-    /** Admin-managed automatic config source (edit configs/config.txt in the repo). */
+    /**
+     * Admin-managed automatic config sources (edit configs/*.txt in the repo).
+     * Two built-in methods: Config Premium (default) and Config Gratis (Admin RiswanTSM).
+     */
+    const val PREMIUM_CONFIG_SUB_ID = "premium-config-v2rayriswantsm"
+    const val PREMIUM_CONFIG_SUB_REMARKS = "Config Premium"
+    const val PREMIUM_CONFIG_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/premium.txt"
     const val ADMIN_CONFIG_SUB_ID = "admin-config-v2rayriswantsm"
-    const val ADMIN_CONFIG_SUB_REMARKS = "Config Admin RiswanTSM"
-    const val ADMIN_CONFIG_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/config.txt"
+    const val ADMIN_CONFIG_SUB_REMARKS = "Config Gratis (Admin RiswanTSM)"
+    const val ADMIN_CONFIG_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/gratis.txt"
     const val ADMIN_SUB_FORCE_UPDATE_THROTTLE_MS = 10 * 60 * 1000L
 
     const val DELAY_TEST_URL = "https://www.gstatic.com/generate_204"

@@ -46,8 +46,8 @@ class AngApplication : Application() {
         // Ensure critical preference defaults are present in MMKV early
         SettingsManager.initApp(this)
 
-        // Built-in admin subscription (auto config from RiswanTSM)
-        AdminConfigManager.ensureSubscription()
+        // Built-in admin subscriptions (2 methods: Config Premium & Config Gratis RiswanTSM)
+        AdminConfigManager.ensureSubscriptions()
 
         // Initialize theme state from MMKV
         ThemeManager.refresh()

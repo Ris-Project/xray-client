@@ -16,38 +16,27 @@ class MainImportMenuTest {
     }
 
     @Test
-    fun regularShareMenuContainsOnlyShareActions() {
-        val expected = listOf(
-            ServerMenuAction.ShareQRCode,
-            ServerMenuAction.ShareClipboard,
-            ServerMenuAction.ShareFullContent,
-        )
-        assertEquals(expected, serverMenuActions(isComplexProfile = false, includeManagementActions = false))
-    }
-
-    @Test
-    fun regularMoreMenuContainsEveryActionInDisplayOrder() {
+    fun lockedShareMenuShowsOnlyDelete() {
+        // Configs are admin-managed: sharing and editing are locked out of the menu.
         assertEquals(
-            ServerMenuAction.entries,
-            serverMenuActions(isComplexProfile = false, includeManagementActions = true),
+            listOf(ServerMenuAction.Delete),
+            serverMenuActions(isComplexProfile = false, includeManagementActions = false)
         )
     }
 
     @Test
-    fun complexShareMenuContainsOnlyFullContent() {
+    fun lockedMoreMenuShowsOnlyDelete() {
         assertEquals(
-            listOf(ServerMenuAction.ShareFullContent),
-            serverMenuActions(isComplexProfile = true, includeManagementActions = false),
+            listOf(ServerMenuAction.Delete),
+            serverMenuActions(isComplexProfile = false, includeManagementActions = true)
         )
     }
 
     @Test
-    fun complexMoreMenuRetainsManagementActions() {
-        val expected = listOf(
-            ServerMenuAction.ShareFullContent,
-            ServerMenuAction.Edit,
-            ServerMenuAction.Delete,
+    fun lockedComplexProfileMenuShowsOnlyDelete() {
+        assertEquals(
+            listOf(ServerMenuAction.Delete),
+            serverMenuActions(isComplexProfile = true, includeManagementActions = true)
         )
-        assertEquals(expected, serverMenuActions(isComplexProfile = true, includeManagementActions = true))
     }
 }

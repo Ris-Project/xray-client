@@ -36,17 +36,25 @@ Ambil APK terbaru dari halaman [Releases](https://github.com/Ris-Project/xray-cl
 ├── AndroidLibXrayLite/ # Submodule — binding Xray core (libv2ray.aar diunduh dari rilisnya)
 ├── hev-socks5-tunnel/  # Submodule — tun mode (dikompilasi via compile-hevtun.sh)
 ├── configs/
-│   └── config.txt      # Source config otomatis (dikelola admin RiswanTSM)
+│   ├── premium.txt     # Config Premium (metode default) — dikelola admin RiswanTSM
+│   ├── gratis.txt      # Config Gratis — dikelola admin RiswanTSM
+│   └── config.txt      # Alias lama Config Gratis (kompatibilitas versi lama)
 └── compile-hevtun.sh   # Skrip ndk-build libhevtun untuk 4 ABI
 ```
 
-## Config Otomatis (Admin)
+## Config Otomatis (Admin) — 2 Metode
 
-Aplikasi memuat config **otomatis** — pengguna tidak perlu import manual:
+Aplikasi memuat config **otomatis** ke dalam **2 metode** (tab grup) — pengguna tidak perlu import manual dan tidak bisa edit/share config:
 
-1. Source config: [`configs/config.txt`](configs/config.txt) — satu link per baris (vless://, vmess://, trojan://, ss://, dll).
-2. **Menambah / mengganti config**: admin cukup edit file itu (commit ke `main`). Aplikasi fetch otomatis saat aplikasi dibuka (throttle 10 menit) dan tiap 15 menit di background.
-3. **Config lama otomatis terhapus** saat tidak ada lagi di file — mekanisme replace bawaan subscription (group bawaan: "Config Admin RiswanTSM").
+| Metode | Tab di aplikasi | File yang diedit admin |
+| --- | --- | --- |
+| Premium (default) | **Config Premium** | [`configs/premium.txt`](configs/premium.txt) |
+| Gratis | **Config Gratis (Admin RiswanTSM)** | [`configs/gratis.txt`](configs/gratis.txt) |
+
+1. Isi file: satu link per baris (vless://, vmess://, trojan://, ss://, dll).
+2. **Menambah / mengganti config**: admin cukup edit file metode yang diinginkan (commit ke `main`). Aplikasi fetch otomatis saat aplikasi dibuka (throttle 10 menit) dan tiap 15 menit di background.
+3. **Config lama otomatis terhapus** saat tidak ada lagi di file — mekanisme replace bawaan subscription.
+4. **Config terkunci**: pengguna tidak bisa edit config, tidak bisa share/QR/export, dan tidak ada import manual — semua config hanya datang dari admin.
 
 ## Update Aplikasi Otomatis
 

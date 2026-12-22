@@ -55,11 +55,11 @@ internal val primaryDrawerItems = listOf(
     MainDestination.Settings
 )
 
+// Backup/restore is hidden: configs are admin-managed and must not be exported or replaced.
 internal val drawerItems = primaryDrawerItems + listOf(
     MainDestination.Promotion,
     MainDestination.Logcat,
     MainDestination.CheckUpdate,
-    MainDestination.BackupRestore,
     MainDestination.About
 )
 

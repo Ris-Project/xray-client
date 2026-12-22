@@ -54,11 +54,18 @@ internal enum class ServerMenuAction(
     Delete(R.string.action_delete, isShareAction = false, supportsComplexProfiles = true),
 }
 
+/**
+ * When true, configs are managed by the admin (RiswanTSM) and locked in the UI:
+ * users cannot edit, share, or manually import configs.
+ */
+internal const val CONFIG_LOCK_ENABLED = true
+
 internal fun serverMenuActions(
     isComplexProfile: Boolean,
     includeManagementActions: Boolean,
 ): List<ServerMenuAction> = ServerMenuAction.entries.filter { action ->
-    (includeManagementActions || action.isShareAction) && (!isComplexProfile || action.supportsComplexProfiles)
+    (if (CONFIG_LOCK_ENABLED) action == ServerMenuAction.Delete else (includeManagementActions || action.isShareAction)) &&
+            (!isComplexProfile || action.supportsComplexProfiles)
 }
 
 @Composable
@@ -70,7 +77,8 @@ fun ImportMenuContent(onAction: (MainAction) -> Unit) = AppDropdownMenuItems(
 
 @Composable
 fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) = AppDropdownMenuItems(
-    items = MainMoreMenuAction.entries,
+    // Configs are admin-managed: exporting all configs would share them, so the item is hidden.
+    items = MainMoreMenuAction.entries.filter { !CONFIG_LOCK_ENABLED || it != MainMoreMenuAction.ExportAll },
     labelRes = { it.labelRes },
     onSelected = onSelected
 )
