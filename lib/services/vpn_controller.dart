@@ -63,6 +63,12 @@ class VpnController extends ChangeNotifier {
   /// Hasil ping terakhir terhadap server aktif (null = belum diuji).
   SingBoxPingResult? lastPing;
 
+  /// Hasil "Ping semua" per server id (dipakai halaman Config).
+  Map<String, SingBoxPingResult> pingResults = {};
+
+  /// true saat pengukuran ping semua server sedang berjalan.
+  bool pingingAll = false;
+
   StreamSubscription<SingBoxConnectionState>? _stateSub;
   StreamSubscription<SingBoxConnectionStats>? _statsSub;
 
@@ -351,6 +357,7 @@ class VpnController extends ChangeNotifier {
   Future<void> remove(String configId) async {
     await _box.removeServerConfig(configId);
     if (activeServer?.id == configId) lastPing = null;
+    pingResults.remove(configId);
     await refreshServers();
   }
 
@@ -359,6 +366,59 @@ class VpnController extends ChangeNotifier {
     final result = await _box.pingCurrentServer();
     lastPing = result;
     notifyListeners();
+  }
+
+  /// Ping SEMUA server (TCP handshake bila tunnel mati, proxy HEAD bila
+  /// tersambung). Hasil disimpan di [pingResults] dan dikirim ke UI segera
+  /// setiap satu server selesai diukur. Mengembalikan jumlah server yang
+  /// berhasil diukur.
+  Future<int> pingAll() async {
+    if (pingingAll || servers.isEmpty) return 0;
+    pingingAll = true;
+    notifyListeners();
+    var measured = 0;
+    try {
+      final targets = List<SingBoxServerConfig>.from(servers);
+      await for (final result in _box.pingServers(targets, concurrency: 6)) {
+        final id = result.serverId;
+        if (id != null) {
+          pingResults[id] = result;
+          if (result.success) measured++;
+        }
+        // Sinkronkan juga hasil server aktif agar kartu beranda ikut terupdate.
+        if (result.serverId == activeServer?.id) {
+          lastPing = result;
+        }
+        notifyListeners();
+      }
+    } finally {
+      pingingAll = false;
+      notifyListeners();
+    }
+    return measured;
+  }
+
+  /// Import config manual dari teks (khas SuryaTunnel): share link
+  /// (vless://, vmess://, trojan://, ss://, hysteria2://, tuic://), teks
+  /// base64 subscription utuh, atau satu link per baris.
+  ///
+  /// Baris komentar (`#`, `//`, `;`) dan baris kosong dibuang dulu.
+  /// Mengembalikan jumlah profil baru yang berhasil ditambahkan.
+  ///
+  /// Catatan: `importServerConfigs` hanya mengembalikan profil yang benar-
+  /// benar baru (duplikat sudah dilewati oleh plugin), jadi jumlah itu
+  /// langsung dipakai sebagai hasil import.
+  Future<int> importFromText(String text) async {
+    final content = _filterConfigLines(text);
+    if (content.isEmpty) return 0;
+    final imported = await _box.importServerConfigs(content);
+    await refreshServers();
+    // Jadikan server pertama aktif bila belum ada server aktif.
+    if (activeServer == null && servers.isNotEmpty) {
+      await _box.setActiveServerConfig(servers.first.id);
+      await refreshServers();
+    }
+    return imported.length;
   }
 
   /// Simpan pengaturan baru ke plugin.

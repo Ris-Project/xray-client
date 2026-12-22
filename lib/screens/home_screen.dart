@@ -5,16 +5,28 @@ import '../services/format.dart';
 import '../services/vpn_controller.dart';
 import '../widgets/glass_card.dart';
 
-/// Tab beranda gaya "Xray Tunneling": background peta dunia transparan,
-/// tombol power besar dengan glow di tengah, kartu server + ping,
-/// tiga kartu statistik, dan tombol Connect/Disconnect biru.
+/// Beranda gaya SuryaTunnel:
+/// - status besar di tengah (DISCONNECTED / CONNECTING / CONNECTED)
+/// - tombol power bulat besar dengan cincin glow
+/// - timer sesi di bawah tombol
+/// - kartu server aktif + ping (ketuk untuk membuka Config)
+/// - kecepatan Download / Upload / Total
+/// - tombol Connect/Disconnect + tombol Log
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.controller, this.onOpenServers});
+  const HomeScreen({
+    super.key,
+    required this.controller,
+    this.onOpenConfig,
+    this.onOpenLogs,
+  });
 
   final VpnController controller;
 
-  /// Dipanggil saat kartu server / ikon pengaturan dituk (pindah tab).
-  final VoidCallback? onOpenServers;
+  /// Dipanggil saat kartu server dituk (pindah ke halaman Config).
+  final VoidCallback? onOpenConfig;
+
+  /// Dipanggil saat tombol Log dituk (pindah ke halaman Log).
+  final VoidCallback? onOpenLogs;
 
   @override
   Widget build(BuildContext context) {
@@ -28,18 +40,48 @@ class HomeScreen extends StatelessWidget {
 
         return SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 130),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
-              _buildHeader(context),
-              const SizedBox(height: 24),
-              _ConnectButton(controller: controller, connected: connected),
-              const SizedBox(height: 20),
+              const SizedBox(height: 8),
+
+              // ---------- Status + tombol power ----------
+              Center(
+                child: Column(
+                  children: [
+                    Text(
+                      _statusLabel(state.status),
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 2,
+                        color: _statusColor(state.status),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    _ConnectButton(controller: controller, connected: connected),
+                    const SizedBox(height: 16),
+                    Text(
+                      _sessionClock(state),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white.withValues(alpha: 0.75),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 22),
+
+              // ---------- Kartu server aktif ----------
               _ServerInfoCard(
                 controller: controller,
                 connected: connected,
-                onOpenServers: onOpenServers,
+                onOpenConfig: onOpenConfig,
               ),
               const SizedBox(height: 12),
+
+              // ---------- Kecepatan live ----------
               Row(
                 children: [
                   Expanded(
@@ -72,8 +114,12 @@ class HomeScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
+
+              // ---------- Tombol connect + log ----------
               _ConnectPillButton(controller: controller, connected: connected),
+              const SizedBox(height: 10),
+              _LogGhostButton(onOpenLogs: onOpenLogs),
               if (state.error != null) ...[
                 const SizedBox(height: 12),
                 Center(
@@ -91,195 +137,82 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  /// Header: logo X + nama aplikasi + tagline + chip Premium + ikon setelan.
-  Widget _buildHeader(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _XLogo(),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: 'Xray\n'),
-                    TextSpan(
-                      text: 'Tunneling',
-                      style: TextStyle(
-                        color: Color(0xFF3FC1FF),
-                        fontStyle: FontStyle.italic,
-                      ),
-                    ),
-                  ],
-                  style: TextStyle(
-                    fontSize: 21,
-                    height: 1.05,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Fast · Secure · Stable',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.white.withValues(alpha: 0.75),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        // Chip Premium (hiasan).
-        InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Versi Premium — hubungi admin: RiswanTSM',
-                ),
-              ),
-            );
-          },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFD54F).withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: const Color(0xFFFFC53D).withValues(alpha: 0.6),
-              ),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.workspace_premium, size: 16, color: Color(0xFFFFD54F)),
-                SizedBox(width: 6),
-                Text(
-                  'Premium',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFFFFD54F),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        // Ikon setelan -> pindah ke tab About.
-        IconButton(
-          tooltip: 'Setelan',
-          onPressed: onOpenServers,
-          icon: const Icon(Icons.settings_outlined, color: Colors.white),
-        ),
-      ],
-    );
+  /// Label status kapital seperti tampilan SuryaTunnel.
+  String _statusLabel(SingBoxConnectionStatus status) {
+    switch (status) {
+      case SingBoxConnectionStatus.connected:
+        return 'CONNECTED';
+      case SingBoxConnectionStatus.connecting:
+        return 'CONNECTING...';
+      case SingBoxConnectionStatus.disconnecting:
+        return 'DISCONNECTING...';
+      case SingBoxConnectionStatus.disconnected:
+        return 'DISCONNECTED';
+    }
+  }
+
+  /// Warna status: hijau tersambung, amber proses, merah terputus.
+  Color _statusColor(SingBoxConnectionStatus status) {
+    switch (status) {
+      case SingBoxConnectionStatus.connected:
+        return const Color(0xFF22C55E);
+      case SingBoxConnectionStatus.connecting:
+      case SingBoxConnectionStatus.disconnecting:
+        return const Color(0xFFFBBF24);
+      case SingBoxConnectionStatus.disconnected:
+        return const Color(0xFFEF4444);
+    }
+  }
+
+  /// Timer sesi "HH:MM:SS".
+  String _sessionClock(SingBoxConnectionState state) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final d = state.status.isActive ? state.duration : Duration.zero;
+    return '${two(d.inHours)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
   }
 }
 
-/// Logo "X" dari dua batang gradien biru yang dirotasi.
-class _XLogo extends StatelessWidget {
-  const _XLogo();
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 52,
-      height: 52,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Transform.rotate(
-            angle: 0.62,
-            child: Container(
-              width: 12,
-              height: 56,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF7CC6FF), Color(0xFF2E9BFF)],
-                ),
-              ),
-            ),
-          ),
-          Transform.rotate(
-            angle: -0.62,
-            child: Container(
-              width: 12,
-              height: 56,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(6),
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF2E9BFF), Color(0xFF0B5ED7)],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Tombol power bulat besar dengan glow biru, status, dan timer sesi.
-///
-/// Tombol TIDAK hilang saat busy — hanya dinonaktifkan — supaya selalu bisa
-/// diketuk untuk memutus koneksi.
+/// Tombol power bulat besar dengan dua cincin, glow, dan ring berputar saat
+/// operasi berjalan. Tombol TIDAK hilang saat busy — hanya dinonaktifkan —
+/// supaya selalu bisa diketuk untuk memutus koneksi.
 class _ConnectButton extends StatelessWidget {
   const _ConnectButton({required this.controller, required this.connected});
 
   final VpnController controller;
   final bool connected;
 
-  String _fmtClock(Duration d) {
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(d.inHours)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final state = controller.state;
     final glow = connected
-        ? const Color(0xFF38BDF8)
-        : const Color(0xFF2E9BFF).withValues(alpha: 0.65);
+        ? const Color(0xFF22C55E)
+        : const Color(0xFF38BDF8).withValues(alpha: 0.75);
     return Center(
       child: SizedBox(
-        width: 252,
-        height: 252,
+        width: 236,
+        height: 236,
         child: Stack(
           alignment: Alignment.center,
           children: [
             // Cincin glow terluar.
             Container(
-              width: 252,
-              height: 252,
+              width: 236,
+              height: 236,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF2E9BFF).withValues(alpha: 0.05),
+                color: glow.withValues(alpha: 0.05),
                 border: Border.all(
-                  color: const Color(0xFF3FC1FF).withValues(alpha: 0.22),
+                  color: glow.withValues(alpha: 0.22),
                 ),
               ),
             ),
             // Cincin kedua.
             Container(
-              width: 214,
-              height: 214,
+              width: 200,
+              height: 200,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: const Color(0xFF3FC1FF).withValues(alpha: 0.45),
+                  color: glow.withValues(alpha: 0.45),
                   width: 1.5,
                 ),
               ),
@@ -287,8 +220,8 @@ class _ConnectButton extends StatelessWidget {
             // Ring berputar saat operasi berjalan.
             if (controller.busy)
               const SizedBox(
-                width: 252,
-                height: 252,
+                width: 236,
+                height: 236,
                 child: CircularProgressIndicator(strokeWidth: 4),
               ),
             // Tombol utama.
@@ -298,72 +231,24 @@ class _ConnectButton extends StatelessWidget {
                 customBorder: const CircleBorder(),
                 onTap: controller.busy ? null : () => controller.toggle(),
                 child: Container(
-                  width: 182,
-                  height: 182,
+                  width: 168,
+                  height: 168,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFF071B3D),
+                    color: const Color(0xFF121A2B),
                     border: Border.all(color: glow, width: 4),
                     boxShadow: [
                       BoxShadow(
-                        color: glow.withValues(alpha: 0.55),
-                        blurRadius: 42,
+                        color: glow.withValues(alpha: 0.5),
+                        blurRadius: 40,
                         spreadRadius: 4,
                       ),
                     ],
                   ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.power_settings_new,
-                        size: 52,
-                        color: connected ? const Color(0xFF7CD4FF) : Colors.white,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        connected ? 'Connected' : 'Disconnected',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: connected
-                              ? const Color(0xFF16A34A)
-                              : Colors.white.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              connected ? Icons.schedule : Icons.offline_bolt,
-                              size: 14,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              connected && state.startedAt != null
-                                  ? _fmtClock(state.duration)
-                                  : '00:00:00',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  child: Icon(
+                    Icons.power_settings_new,
+                    size: 64,
+                    color: connected ? const Color(0xFF86EFAC) : Colors.white,
                   ),
                 ),
               ),
@@ -375,17 +260,18 @@ class _ConnectButton extends StatelessWidget {
   }
 }
 
-/// Kartu server aktif: ikon server + nama + protokol · port, dan ping.
+/// Kartu server aktif: badge protokol + nama + host:port + ping.
+/// Ketuk untuk membuka halaman Config.
 class _ServerInfoCard extends StatelessWidget {
   const _ServerInfoCard({
     required this.controller,
     required this.connected,
-    this.onOpenServers,
+    this.onOpenConfig,
   });
 
   final VpnController controller;
   final bool connected;
-  final VoidCallback? onOpenServers;
+  final VoidCallback? onOpenConfig;
 
   @override
   Widget build(BuildContext context) {
@@ -393,7 +279,7 @@ class _ServerInfoCard extends StatelessWidget {
     final ping = controller.lastPing;
     return GlassCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      onTap: onOpenServers,
+      onTap: onOpenConfig,
       child: Row(
         children: [
           // Ikon server + badge centang hijau.
@@ -408,7 +294,7 @@ class _ServerInfoCard extends StatelessWidget {
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF2E9BFF), Color(0xFF0B5ED7)],
+                    colors: [Color(0xFF38BDF8), Color(0xFF1D6FE0)],
                   ),
                 ),
                 child: const Icon(Icons.dns, color: Colors.white, size: 26),
@@ -419,7 +305,7 @@ class _ServerInfoCard extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.all(2),
                   decoration: const BoxDecoration(
-                    color: Color(0xFF071B3D),
+                    color: Color(0xFF121A2B),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -458,7 +344,7 @@ class _ServerInfoCard extends StatelessWidget {
                 Text(
                   server == null
                       ? 'Ketuk untuk memilih'
-                      : '${server.protocol.toUpperCase()} · ${server.port}',
+                      : '${server.protocol.toUpperCase()} · ${server.server}:${server.port}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -575,7 +461,7 @@ class _MiniStat extends StatelessWidget {
   }
 }
 
-/// Tombol pill biru besar Connect/Disconnect di bagian bawah beranda.
+/// Tombol pill Connect/Disconnect besar di bawah beranda.
 class _ConnectPillButton extends StatelessWidget {
   const _ConnectPillButton({
     required this.controller,
@@ -592,14 +478,22 @@ class _ConnectPillButton extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF3FC1FF), Color(0xFF1E6FDB)],
-          ),
+          gradient: connected
+              ? const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF34D399), Color(0xFF15803D)],
+                )
+              : const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF4CC9F8), Color(0xFF1D6FE0)],
+                ),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF2E9BFF).withValues(alpha: 0.45),
+              color: connected
+                  ? const Color(0xFF22C55E).withValues(alpha: 0.4)
+                  : const Color(0xFF38BDF8).withValues(alpha: 0.4),
               blurRadius: 24,
               offset: const Offset(0, 6),
             ),
@@ -622,7 +516,11 @@ class _ConnectPillButton extends StatelessWidget {
                     ),
                   )
                 else
-                  const Icon(Icons.send, size: 20, color: Colors.white),
+                  Icon(
+                    connected ? Icons.power_off : Icons.power,
+                    size: 20,
+                    color: Colors.white,
+                  ),
                 const SizedBox(width: 10),
                 Text(
                   connected ? 'Disconnect' : 'Connect',
@@ -634,6 +532,38 @@ class _ConnectPillButton extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tombol sekunder untuk membuka halaman Log.
+class _LogGhostButton extends StatelessWidget {
+  const _LogGhostButton({this.onOpenLogs});
+
+  final VoidCallback? onOpenLogs;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 46,
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(999),
+          ),
+        ),
+        onPressed: onOpenLogs,
+        icon: const Icon(Icons.terminal, size: 18, color: Colors.white70),
+        label: const Text(
+          'Lihat Log',
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: Colors.white70,
           ),
         ),
       ),

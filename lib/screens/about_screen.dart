@@ -1,364 +1,185 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:sing_box/sing_box.dart';
 
-import '../services/vpn_controller.dart';
-import '../widgets/glass_card.dart';
-import 'logs_screen.dart';
-
-/// Tab Tentang: identitas aplikasi, info engine, pengaturan, izin Android,
-/// dan pintu masuk ke log engine — semuanya di atas kartu kaca transparan.
+/// Identitas aplikasi & info engine, gaya SuryaTunnel.
 class AboutScreen extends StatelessWidget {
-  const AboutScreen({super.key, required this.controller});
-
-  final VpnController controller;
+  const AboutScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) {
-        final scheme = Theme.of(context).colorScheme;
-        final s = controller.settings;
+    final scheme = Theme.of(context).colorScheme;
 
-        return SafeArea(
+    return SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 130),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
-              // ---------- Header ----------
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF2E9BFF).withValues(alpha: 0.18),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.shield,
-                      color: Color(0xFF3FC1FF),
-                      size: 24,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Text(
-                    'Tentang Aplikasi',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
               // ---------- Identitas ----------
-              GlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Xray Tunneling',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Fast · Secure · Stable',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.7),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Client tunneling berbasis sing-box / Xray core. '
-                      'Server dikelola otomatis oleh admin.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.white.withValues(alpha: 0.8),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.code,
-                          size: 15,
-                          color: Colors.white54,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Developer: RiswanTSM  •  Versi 1.0.5',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.white.withValues(alpha: 0.75),
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 52,
+                            height: 52,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color(0xFF38BDF8),
+                                  Color(0xFF1D6FE0),
+                                ],
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: const Color(
+                                    0xFF38BDF8,
+                                  ).withValues(alpha: 0.4),
+                                  blurRadius: 16,
+                                  spreadRadius: 1,
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.bolt_rounded,
+                              color: Colors.white,
+                              size: 30,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // ---------- Pengaturan ----------
-              GlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Pengaturan',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      secondary: const Icon(
-                        Icons.rocket_launch_outlined,
-                        color: Color(0xFF3FC1FF),
-                      ),
-                      title: const Text(
-                        'Connect otomatis saat aplikasi dibuka',
-                        style: TextStyle(fontSize: 14),
-                      ),
-                      value: s.autoConnectOnStart,
-                      onChanged: (v) => controller.updateSettings(
-                        s.copyWith(autoConnectOnStart: v),
-                      ),
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      secondary: const Icon(
-                        Icons.restart_alt,
-                        color: Color(0xFF3FC1FF),
-                      ),
-                      title: const Text(
-                        'Reconnect otomatis',
-                        style: TextStyle(fontSize: 14),
-                      ),
-                      subtitle: Text(
-                        'Sambungkan kembali saat koneksi terputus',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.6),
-                        ),
-                      ),
-                      value: s.autoReconnectOnDisconnect,
-                      onChanged: (v) => controller.updateSettings(
-                        s.copyWith(autoReconnectOnDisconnect: v),
-                      ),
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      secondary: const Icon(
-                        Icons.system_update_outlined,
-                        color: Color(0xFF3FC1FF),
-                      ),
-                      title: const Text(
-                        'Mulai saat perangkat dinyalakan',
-                        style: TextStyle(fontSize: 14),
-                      ),
-                      value: s.startOnBoot,
-                      onChanged: (v) => controller.updateSettings(
-                        s.copyWith(startOnBoot: v),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-
-              // ---------- Izin Android ----------
-              GlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Izin Android',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      leading: const Icon(
-                        Icons.vpn_key_outlined,
-                        color: Color(0xFF3FC1FF),
-                      ),
-                      title: const Text('Izin VPN', style: TextStyle(fontSize: 14)),
-                      subtitle: Text(
-                        'Tampilkan dialog izin koneksi VPN sistem',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.6),
-                        ),
-                      ),
-                      trailing: const Icon(
-                        Icons.chevron_right,
-                        color: Colors.white54,
-                      ),
-                      onTap: () async {
-                        final granted =
-                            await SingBox.instance.requestVpnPermission();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                granted
-                                    ? 'Izin VPN diberikan'
-                                    : 'Izin VPN belum diberikan',
+                          const SizedBox(width: 14),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: const [
+                              Text(
+                                'SuryaTunnel',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
+                                ),
                               ),
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      leading: const Icon(
-                        Icons.notifications_outlined,
-                        color: Color(0xFF3FC1FF),
+                              SizedBox(height: 2),
+                              Text(
+                                'Fast · Secure · Stable',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.white70,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                      title: const Text(
-                        'Izin notifikasi',
-                        style: TextStyle(fontSize: 14),
-                      ),
-                      subtitle: Text(
-                        'Agar status VPN tampil di notifikasi',
+                      const SizedBox(height: 12),
+                      Text(
+                        'Client tunneling berbasis sing-box / Xray core. '
+                        'Mendukung VLESS+Reality, VMess, Trojan, '
+                        'Shadowsocks, Hysteria2, TUIC, dan WireGuard. '
+                        'Server dikelola otomatis oleh admin.',
                         style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.white.withValues(alpha: 0.6),
+                          fontSize: 13,
+                          height: 1.5,
+                          color: Colors.white.withValues(alpha: 0.8),
                         ),
                       ),
-                      trailing: const Icon(
-                        Icons.chevron_right,
-                        color: Colors.white54,
-                      ),
-                      onTap: () async {
-                        final granted = await SingBox.instance
-                            .requestNotificationPermission();
-                        if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                granted
-                                    ? 'Izin notifikasi diberikan'
-                                    : 'Izin notifikasi belum diberikan',
-                              ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          const Icon(Icons.code, size: 15, color: Colors.white54),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Developer: RiswanTSM',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.white.withValues(alpha: 0.75),
                             ),
-                          );
-                        }
-                      },
-                    ),
-                  ],
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
 
               // ---------- Info engine ----------
-              GlassCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Info Engine',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Info Engine',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Core: ${SingBox.instance.core.name}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.white.withValues(alpha: 0.85),
+                      const SizedBox(height: 8),
+                      _EngineInfoRow(
+                        label: 'Core',
+                        value: SingBox.instance.core.name,
                       ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'sing-box version: '
-                      '${SingBox.instance.runtimeInfo?.singBoxVersion ?? "-"}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.white.withValues(alpha: 0.85),
+                      _EngineInfoRow(
+                        label: 'sing-box version',
+                        value:
+                            SingBox.instance.runtimeInfo?.singBoxVersion ?? '-',
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Mendukung VLESS+Reality, VMess, Trojan, Shadowsocks, '
-                      'Hysteria2, TUIC, dan WireGuard.',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.white.withValues(alpha: 0.6),
-                      ),
-                    ),
-                  ],
+                      _EngineInfoRow(label: 'Protokol', value: 'VLESS / VMess / Trojan / SS / Hysteria2 / TUIC / WireGuard'),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
 
-              // ---------- Log engine ----------
-              GlassCard(
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => LogsScreen(controller: controller),
-                    ),
-                  );
-                },
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.terminal,
-                      color: Color(0xFF3FC1FF),
-                      size: 22,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Log Engine',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          Text(
-                            'Lihat log live dari core sing-box',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.white.withValues(alpha: 0.6),
-                            ),
-                          ),
-                        ],
+              // ---------- Cara pakai ----------
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Cara Pakai',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
                       ),
-                    ),
-                    const Icon(Icons.chevron_right, color: Colors.white54),
-                  ],
+                      const SizedBox(height: 8),
+                      _HowToRow(
+                        step: '1',
+                        text: 'Server bawaan admin otomatis muncul di daftar.',
+                      ),
+                      _HowToRow(
+                        step: '2',
+                        text:
+                            'Tambah config sendiri lewat halaman Config '
+                            '(Import clipboard / Tempel).',
+                      ),
+                      _HowToRow(
+                        step: '3',
+                        text: 'Kembali ke Home, pilih server, tekan tombol power.',
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
               Center(
                 child: Text(
-                  'Dikembangkan oleh RiswanTSM',
+                  'SuryaTunnel — dikembangkan oleh RiswanTSM',
                   style: TextStyle(
                     fontSize: 12,
                     color: scheme.onSurfaceVariant,
@@ -368,7 +189,96 @@ class AboutScreen extends StatelessWidget {
             ],
           ),
         );
-      },
+  }
+}
+
+/// Baris info engine (label kiri, nilai kanan).
+class _EngineInfoRow extends StatelessWidget {
+  const _EngineInfoRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: Colors.white.withValues(alpha: 0.55),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: Colors.white.withValues(alpha: 0.9),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Baris langkah cara pakai (nomor lingkaran + teks).
+class _HowToRow extends StatelessWidget {
+  const _HowToRow({required this.step, required this.text});
+
+  final String step;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFF38BDF8).withValues(alpha: 0.2),
+              border: Border.all(
+                color: const Color(0xFF38BDF8).withValues(alpha: 0.6),
+              ),
+            ),
+            child: Text(
+              step,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF7DD3FC),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.45,
+                color: Colors.white.withValues(alpha: 0.82),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

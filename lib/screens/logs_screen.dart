@@ -3,17 +3,15 @@ import 'package:sing_box/sing_box.dart';
 
 import '../services/vpn_controller.dart';
 
-/// Tab log: menampilkan buffer log live dari engine sing-box.
+/// Halaman Log gaya SuryaTunnel: buffer log live dari engine sing-box.
 ///
-/// Format tampilan mengikuti gaya log VPN yang bersih seperti referensi
-/// admin:
+/// Format tampilan log VPN yang bersih:
 ///
 ///     [03:37:28] Start service
 ///     [03:37:28] Bind SOCKS port 1080
 ///
 /// Setiap baris diawali jam `[HH:MM:SS]`, lalu isi pesannya — TANPA label
-/// level (`[ERROR]` / `[WARN]`) di depan dan tanpa warna merah, supaya
-/// tampilan log selalu rapi dan tidak menganggu pengguna.
+/// level (`[ERROR]` / `[WARN]`) di depan, supaya log selalu rapi.
 class LogsScreen extends StatefulWidget {
   const LogsScreen({super.key, required this.controller});
 
@@ -24,7 +22,7 @@ class LogsScreen extends StatefulWidget {
 }
 
 class _LogsScreenState extends State<LogsScreen> {
-  /// Scroll otomatis ke baris log terbaru (paling bawah), gaya log aplikasi.
+  /// Scroll otomatis ke baris log terbaru (paling bawah).
   final ScrollController _scroll = ScrollController();
 
   /// Pesan engine yang TIDAK perlu ditampilkan agar log tetap bersih:
@@ -40,8 +38,7 @@ class _LogsScreenState extends State<LogsScreen> {
     super.dispose();
   }
 
-  /// Roll ke bawah setelah daftar log diperbarui, supaya baris terbaru
-  /// langsung terlihat tanpa di-scroll manual.
+  /// Roll ke bawah setelah daftar log diperbarui.
   void _autoScroll() {
     if (!_scroll.hasClients) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -58,88 +55,96 @@ class _LogsScreenState extends State<LogsScreen> {
     return '${two(at.hour)}:${two(at.minute)}:${two(at.second)}';
   }
 
-  /// Baris log yang bersih: buang noise ping/probe supaya layar log
-  /// hanya berisi pesan penting (start/stop service, koneksi, dll).
+  /// Baris log yang bersih: buang noise ping/probe.
   bool _isNoise(SingBoxLogEntry entry) => _noise.hasMatch(entry.plainMessage);
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      // Latar solid: halaman ini dibuka sebagai route penuh dari tab About,
-      // di luar background peta dunia.
-      backgroundColor: const Color(0xFF04122B),
-      appBar: AppBar(
-        title: const Text('Log Engine'),
-        actions: [
-          IconButton(
-            tooltip: 'Bersihkan log',
-            icon: const Icon(Icons.delete_sweep_outlined),
-            onPressed: () async {
-              await SingBox.instance.clearLogs();
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Log dibersihkan')),
+    return Column(
+      children: [
+        // ---------- Toolbar log ----------
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              TextButton.icon(
+                onPressed: () async {
+                  await SingBox.instance.clearLogs();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Log dibersihkan')),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                label: const Text('Bersihkan log'),
+              ),
+            ],
+          ),
+        ),
+        const Divider(height: 1),
+        // ---------- Isi log ----------
+        Expanded(
+          child: StreamBuilder<List<SingBoxLogEntry>>(
+            stream: SingBox.instance.watchLogBuffer(maxEntries: 500),
+            builder: (context, snapshot) {
+              final entries = (snapshot.data ?? const <SingBoxLogEntry>[])
+                  .where(_isNoise)
+                  .toList(growable: false);
+              if (entries.isEmpty) {
+                return Center(
+                  child: Text(
+                    'Belum ada log.\nLog muncul saat engine berjalan.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 );
               }
-            },
-          ),
-        ],
-      ),
-      body: StreamBuilder<List<SingBoxLogEntry>>(
-        stream: SingBox.instance.watchLogBuffer(maxEntries: 500),
-        builder: (context, snapshot) {
-          final entries = (snapshot.data ?? const <SingBoxLogEntry>[])
-              .where(_isNoise)
-              .toList(growable: false);
-          if (entries.isEmpty) {
-            return Center(
-              child: Text(
-                'Belum ada log.\nLog muncul saat engine berjalan.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            );
-          }
-          _autoScroll();
-          return ListView.separated(
-            controller: _scroll,
-            padding: const EdgeInsets.all(12),
-            itemCount: entries.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final entry = entries[index];
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      // Jam kejadian: [HH:MM:SS] — seperti contoh log admin.
+              _autoScroll();
+              return ListView.separated(
+                controller: _scroll,
+                padding: const EdgeInsets.all(12),
+                itemCount: entries.length,
+                separatorBuilder: (_, _) => const Divider(height: 1),
+                itemBuilder: (context, index) {
+                  final entry = entries[index];
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text.rich(
                       TextSpan(
-                        text: '[${_clock(entry.receivedAt)}] ',
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.55),
-                          fontWeight: FontWeight.bold,
-                        ),
+                        children: [
+                          // Jam kejadian: [HH:MM:SS].
+                          TextSpan(
+                            text: '[${_clock(entry.receivedAt)}] ',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.55),
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          // Isi pesan: satu warna bersih tanpa label level.
+                          TextSpan(
+                            text: entry.plainMessage,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.92),
+                            ),
+                          ),
+                        ],
                       ),
-                      // Isi pesan: satu warna bersih tanpa label level,
-                      // jadi tidak ada tulisan "ERROR" di layar log.
-                      TextSpan(
-                        text: entry.plainMessage,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.92),
-                        ),
+                      style: const TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 12,
                       ),
-                    ],
-                  ),
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                ),
+                    ),
+                  );
+                },
               );
             },
-          );
-        },
-      ),
+          ),
+        ),
+      ],
     );
   }
 }
