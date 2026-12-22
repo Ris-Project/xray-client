@@ -105,6 +105,18 @@ private val DarkColor = darkColorScheme(
     surfaceContainerHighest = Color(0xFF333234), // Dark Gray
 )
 
+// Fixed palette for the config page on top of the black "X" artwork: pure-white
+// primary text, a bright cool-gray for secondary text and a neon-blue accent so every
+// label stays clearly readable on the dark backdrop, independent of the system theme
+// or Material You dynamic colors.
+private val ArtBackdropColors = DarkColor.copy(
+    primary = Color(0xFF8AB4F8), // Neon blue accent (buttons, badges) matching the artwork
+    onBackground = Color(0xFFFFFFFF), // Pure white
+    onSurface = Color(0xFFFFFFFF), // Pure white main text
+    onSurfaceVariant = Color(0xFFB8C9DA), // Bright cool gray for secondary text
+    outlineVariant = Color(0xFF6B7A8C), // Hairline borders that stay visible on black
+)
+
 // Semantic Colors
 val colorPing = Color(0xFF009966) // Green
 val colorPingRed = Color(0xFFFF0099) // Pink Red
@@ -228,22 +240,28 @@ fun AppTheme(
 }
 
 /**
- * Theme wrapper for the config page, which sits on top of the navy promo-art backdrop:
- * it always applies a dark color scheme so every text and icon there renders in light
- * colors and stays clearly readable over the artwork, regardless of the system theme.
- * Bold typography is preserved.
+ * Theme wrapper for the config page, which sits on top of the black "X" artwork:
+ * it always applies the fixed dark [ArtBackdropColors] scheme with bright white text
+ * so every label and icon renders clearly readable over the dark backdrop, whatever
+ * the system theme or Material You colors are. Bold typography is preserved.
  */
 @Composable
 fun ArtBackdropTheme(content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val dynamicColor by ThemeManager.dynamicColorEnabled.collectAsState()
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            dynamicDarkColorScheme(context)
-        else -> DarkColor
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            // The page backdrop is always dark: force white status-bar and
+            // navigation-bar icons even when the system theme is light.
+            val activity = view.context as? Activity ?: return@SideEffect
+            val window = activity.window
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
+        }
     }
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = ArtBackdropColors,
         typography = BoldTypography
     ) {
         content()

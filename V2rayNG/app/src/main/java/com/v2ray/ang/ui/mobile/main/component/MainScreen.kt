@@ -256,15 +256,13 @@ fun MainScreen(
                 val bottomBarHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
 
                 Box(Modifier.fillMaxSize()) {
-                    // The RiswanTSM promo art as the translucent full-page background,
-                    // shown behind every state of the config page.
+                    // The black "X" artwork as the full-page background, shown behind
+                    // every state of the config page.
                     Image(
                         painter = painterResource(R.drawable.brand_background),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .matchParentSize()
-                            .alpha(0.55f)
+                        modifier = Modifier.matchParentSize()
                     )
                     if (groups.isNotEmpty()) {
                         Column(

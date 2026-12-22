@@ -394,9 +394,9 @@ private fun ServerItemGridCard(
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(GRID_CARD_CORNER_RADIUS))
-            // Semi-transparent dark card so the light text pops against the artwork
-            // while the backdrop still shows through.
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
+            // Semi-transparent dark card so the bright text pops against the black
+            // artwork while the backdrop still shows through.
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.65f))
             .clickable { actions.select(row.guid) }
             .semantics {
                 if (selectedStateDescription != null) {
