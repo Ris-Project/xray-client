@@ -41,6 +41,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -248,16 +249,17 @@ fun MainScreen(
             val bottomBarHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
 
             Box(Modifier.fillMaxSize()) {
+                // The RiswanTSM promo art as the translucent full-page background,
+                // shown behind every state of the config page.
+                Image(
+                    painter = painterResource(R.drawable.brand_background),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .matchParentSize()
+                        .alpha(0.20f)
+                )
                 if (groups.isNotEmpty()) {
-                    // Transparent brand art as the config page watermark, behind the server list.
-                    Image(
-                        painter = painterResource(R.drawable.brand_logo),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(300.dp)
-                            .alpha(0.12f)
-                    )
                     Column(
                         modifier = Modifier
                             .fillMaxSize()

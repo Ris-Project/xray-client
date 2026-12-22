@@ -150,11 +150,11 @@ object AppConfig {
     /**
      * Admin-managed automatic config source (edit the file in the configs folder of the repo).
      * Only one method is shown to users: "Config Gratis" (Admin RiswanTSM).
-     * The legacy "Config Premium" method is no longer created or displayed; its ID is kept
-     * only so old installs can be cleaned up on start.
+     * The legacy "Config Premium" method is fully retired (configs/premium.txt has been
+     * deleted from the repo — there is no premium tier); its ID is kept only so old
+     * installs can be cleaned up on start.
      */
     const val PREMIUM_CONFIG_SUB_ID = "premium-config-v2rayriswantsm"
-    const val PREMIUM_CONFIG_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/premium.txt"
     const val ADMIN_CONFIG_SUB_ID = "admin-config-v2rayriswantsm"
     const val ADMIN_CONFIG_SUB_REMARKS = "Config Gratis"
     const val ADMIN_CONFIG_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/gratis.txt"

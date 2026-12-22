@@ -37,7 +37,6 @@ Ambil APK terbaru dari halaman [Releases](https://github.com/Ris-Project/xray-cl
 ├── hev-socks5-tunnel/  # Submodule — tun mode (dikompilasi via compile-hevtun.sh)
 ├── configs/
 │   ├── gratis.txt      # Config Gratis — dikelola admin RiswanTSM (satu-satunya metode aktif)
-│   ├── premium.txt     # Cadangan lama (metode Premium disembunyikan di aplikasi)
 │   └── config.txt      # Alias lama Config Gratis (kompatibilitas versi lama)
 └── compile-hevtun.sh   # Skrip ndk-build libhevtun untuk 4 ABI
 ```
@@ -55,7 +54,7 @@ Aplikasi memuat config **otomatis** ke dalam satu metode **Config Gratis (Admin 
 3. **Config lama otomatis terhapus** saat tidak ada lagi di file — mekanisme replace bawaan subscription.
 4. **Config terkunci**: pengguna tidak bisa edit config, tidak bisa share/QR/export, **tombol hapus disembunyikan**, dan tidak ada import manual (klipboard/QR/file/link `v2rayng://` juga diblokir) — semua config hanya datang dari admin.
 5. **Alamat server disembunyikan** di daftar config (mis. `s.blibli.***` tidak pernah tampil).
-6. Metode lama **"Config Premium"** disembunyikan: subscription-nya dihapus otomatis saat aplikasi lama diupdate.
+6. Metode lama **"Config Premium"** dihapus total (file `premium.txt` sudah dihapus dari repo — tidak ada tier premium): subscription-nya dihapus otomatis saat aplikasi lama diupdate.
 7. **Tombol Donasi** menampilkan QRIS (RISWAN-CELL, TASIKMALAYA) untuk mendukung biaya server — tersedia di halaman config dan menu Tentang.
 8. Tombol **Gabung Channel WA** dan kontak **Developer RiswanTSM** tersedia di banner & Tentang.
 

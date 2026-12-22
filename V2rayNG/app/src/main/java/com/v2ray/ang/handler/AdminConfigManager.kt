@@ -16,8 +16,8 @@ import com.v2ray.ang.util.LogUtil
  * need to import configs manually.
  *
  * - "Config Gratis" (Admin RiswanTSM)  <- configs/gratis.txt
- * - The legacy "Config Premium" method is hidden: it is removed on start if an old
- *   install still has it.
+ * - The legacy "Config Premium" method is fully retired (premium.txt deleted from the
+ *   repo): it is removed on start if an old install still has it.
  */
 object AdminConfigManager {
 
@@ -46,7 +46,8 @@ object AdminConfigManager {
     }
 
     /**
-     * The "Config Premium" (default) method was retired: users only see "Config Gratis".
+     * The "Config Premium" (default) method was retired and premium.txt deleted from the
+     * repo: users only see "Config Gratis".
      * Deleting the subscription also deletes its profiles from the device.
      */
     private fun removeLegacyPremiumSubscription() {
