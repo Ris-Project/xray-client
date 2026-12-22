@@ -89,30 +89,40 @@ class VpnController extends ChangeNotifier {
       notifyListeners();
     });
     await refreshServers();
-    // ==== TUNING KELAJUAN & PING (target ping < 100 ms, no lag video) ====
-    // Semua aturan di bawah di-set sekali saat aplikasi dibuka:
+    // ==== TUNNEL CEPAT & STABIL UNTUK SEMUA APLIKASI (ala v2rayNG/NekoBox) ====
+    // Set sekali saat aplikasi dibuka:
     //
-    // 1. PAKSA IPv4 — server tunnel (VLESS via CDN) dan banyak jaringan
-    //    seluler tidak punya IPv6 yang benar-benar bisa dipakai. Dengan
-    //    default `dual`, aplikasi bisa tampak "terhubung" tetapi trafik
-    //    menuju alamat IPv6 timeout sehingga terasa tidak bisa internetan.
-    //    Mode `ipv4` membuat DNS hanya menjawab IPv4 dan koneksi IPv6
-    //    langsung ditolak, jadi aplikasi langsung pakai IPv4.
+    // 1. FAKE-IP — semua jawaban DNS diberikan INSTAN dari pool lokal
+    //    (198.18.0.0/15) dan NAMA DOMAIN dikirim ke server tunnel
+    //    (resolusi dilakukan di sisi server, persis seperti v2rayNG /
+    //    NekoBox). DNS tidak lagi jadi titik lemah: instan, tak bisa
+    //    diblok/diredirect ISP, dan pemilihan CDN video diputuskan oleh
+    //    server (lokasi server), bukan resolver publik — video & YouTube
+    //    langsung dapat jalur tercepat sesuai lokasi server.
     //
-    // 2. DNS TERCEPAT — pakai resolver publik Cloudflare 1.1.1.1 dan
-    //    1.0.0.1 (sama seperti aplikasi referensi). Resolusi nama yang
-    //    cepat mempercepat buka halaman & mulai putar video.
+    // 2. STRICT_ROUTE OFF — mengikuti default aplikasi tunnel yang terbukti
+    //    jalan di semua perangkat; strict (true) membuat sebagian jaringan
+    //    seluler (464xlat / DNS operator) kehilangan koneksi sebagian app.
     //
-    // 3. BLOKIR QUIC (UDP 443 / HTTP-3) — QUIC lewat tunnel VLESS+WS via
-    //    CDN sering berasap/lossy sehingga YouTube & TikTok buffering.
-    //    Diblokir, aplikasi video otomatis memakai HTTP/2 over TCP yang
-    //    jauh lebih stabil melalui tunnel -> streaming halus tanpa lag.
+    // 3. QUIC (HTTP/3) TIDAK DIBLOKIR & TANPA PAKSAAN IPv4 — sejak v1.0.5
+    //    QUIC diblokir dan IPv6 ditolak, padahal di aplikasi lain (dengan
+    //    akun yang sama) YouTube berjalan lewat QUIC. Kini diperlakukan
+    //    sama seperti aplikasi lain: QUIC lewat bila server mendukung,
+    //    otomatis jatuh ke TCP bila tidak — tidak ada lagi blok yang
+    //    membuat buffering/nge-lag.
+    //
+    // 4. SEMUA APLIKASI lewat tunnel — TUN auto_route memakai default
+    //    route penuh tanpa filter aplikasi. Hanya aplikasi ini sendiri
+    //    yang dikecualikan (bypassApps), supaya fetch daftar server admin
+    //    ("Update server") selalu berhasil bahkan saat tunnel bermasalah.
+    _box.configOptions = const SingBoxConfigOptions(
+      dns: SingBoxDnsOptions(fakeIp: true),
+      tun: SingBoxTunOptions(strictRoute: false),
+    );
     try {
       await _box.updateRoutingRules(
         (rules) => rules.copyWith(
-          ipVersion: SingBoxIpVersion.ipv4,
-          dnsServers: const ['1.1.1.1', '1.0.0.1'],
-          blockQuic: true,
+          bypassApps: const ['com.example.xray_client_starter'],
         ),
       );
     } catch (_) {
