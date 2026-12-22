@@ -89,6 +89,13 @@ class VpnController extends ChangeNotifier {
       notifyListeners();
     });
     await refreshServers();
+    // Migrasi sekali jalan: profil lama yang tersimpan belum membawa
+    // relai UDP XUDP — perbarui semuanya agar tunnel UDP langsung hidup.
+    try {
+      if (await _applyUdpRelay(servers) > 0) await refreshServers();
+    } catch (_) {
+      // Best-effort; profil baru tetap dipatch saat diimport/dipakai.
+    }
     // ==== TUNNEL CEPAT & STABIL UNTUK SEMUA APLIKASI (ala v2rayNG/NekoBox) ====
     // Set sekali saat aplikasi dibuka:
     //
@@ -160,6 +167,7 @@ class VpnController extends ChangeNotifier {
         final content = await _loadDefaultServersAsset();
         if (content.isNotEmpty) {
           final imported = await _box.importServerConfigs(content);
+          await _applyUdpRelay(imported);
           if (imported.isNotEmpty && activeServer == null) {
             await _box.setActiveServerConfig(imported.first.id);
           }
@@ -220,6 +228,7 @@ class VpnController extends ChangeNotifier {
         if (identity == null || known.contains(identity)) continue;
         try {
           final imported = await _box.importServerConfigs(line);
+          await _applyUdpRelay(imported);
           if (imported.isNotEmpty) {
             added++;
             known.add(identity);
@@ -259,6 +268,70 @@ class VpnController extends ChangeNotifier {
     } finally {
       client.close();
     }
+  }
+
+  /// ==== RELAI UDP (XUDP) — PERBAIKAN KECEPATAN YANG SESUNGGUHNYA ====
+  ///
+  /// Outbound VLESS/VMess/Trojan dengan transport WS/TCP berjalan di atas
+  /// TCP. Tanpa `packet_encoding`, sing-box TIDAK mengirim paket UDP lewat
+  /// tunnel — paket diam-diam dibuang. Akibatnya:
+  ///
+  /// * QUIC/HTTP-3 (YouTube, TikTok, Instagram) mencoba UDP 443, tidak
+  ///   pernah dapat jawaban (blackhole), aplikasi menunggu timeout lalu
+  ///   baru jatuh ke TCP — video terasa LELET dan TIDAK STABIL;
+  /// * DNS UDP 53 lewat tunnel mati (dulu dicatat "DNS UDP via tunnel
+  ///   mati" di v1.0.7) — gejala yang sama;
+  /// * VoIP/game/dll yang butuh UDP tidak jalan.
+  ///
+  /// Aplikasi tunnel yang lancar (v2rayNG, NetMod, NekoBox) SELALU
+  /// mengirim UDP lewat XUDP untuk server Xray. Dengan menyisipkan
+  /// `packet_encoding: "xudp"`, perilaku UDP kita identik dengan mereka —
+  /// QUIC langsung jalan, streaming halus.
+  static const _udpRelayTypes = {
+    'vless',
+    'vmess',
+    'trojan',
+    'shadowsocks',
+  };
+
+  /// Sisipkan `packet_encoding: "xudp"` ke JSON outbound [configJson].
+  ///
+  /// Idempoten (tidak menambah dua kali) dan aman: JSON yang bukan
+  /// outbound tunggal / tipe lain dikembalikan apa adanya.
+  static String _withUdpRelay(String configJson) {
+    try {
+      final decoded = jsonDecode(configJson);
+      if (decoded is Map &&
+          _udpRelayTypes.contains(decoded['type']) &&
+          decoded['packet_encoding'] == null) {
+        decoded['packet_encoding'] = 'xudp';
+        return jsonEncode(decoded);
+      }
+    } catch (_) {
+      // Bukan JSON outbound tunggal (mis. config penuh) — biarkan apa adanya.
+    }
+    return configJson;
+  }
+
+  /// Pastikan SEMUA profil di [configs] membawa relai UDP XUDP.
+  ///
+  /// Mengembalikan jumlah profil yang berhasil diperbarui (0 = semuanya
+  /// sudah membawa XUDP). Kegagalan satu profil tidak menghentikan yang
+  /// lain.
+  Future<int> _applyUdpRelay(Iterable<SingBoxServerConfig> configs) async {
+    var patched = 0;
+    for (final c in configs) {
+      final fixed = _withUdpRelay(c.config);
+      if (fixed == c.config) continue;
+      try {
+        if (await _box.updateServerConfig(c.copyWith(config: fixed))) {
+          patched++;
+        }
+      } on SingBoxException {
+        // Gagal memperbarui satu profil — lanjut ke profil berikutnya.
+      }
+    }
+    return patched;
   }
 
   /// Identitas ringkas profil tersimpan: `nama|host|port`.
@@ -340,7 +413,11 @@ class VpnController extends ChangeNotifier {
         status: SingBoxConnectionStatus.connecting,
       );
       notifyListeners();
-      await _box.connectToServer(server);
+      // Pengaman terakhir: profil yang dipakai core PASTI membawa relai
+      // UDP XUDP (idempoten — profil lama/baru sama-sama tercakup).
+      await _box.connectToServer(
+        server.copyWith(config: _withUdpRelay(server.config)),
+      );
     } on SingBoxPermissionException {
       // Pengguna menolak dialog izin VPN.
     } on SingBoxException catch (e) {
