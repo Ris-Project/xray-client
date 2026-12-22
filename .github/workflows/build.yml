@@ -27,12 +27,11 @@ jobs:
           submodules: 'recursive'
           fetch-depth: '0'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages & NDK
+      - name: Accept licenses & install SDK packages + NDK
         run: |
-          echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null
+          yes | "$SDKM" --install \
             "platforms;android-37.1" "build-tools;37.0.0" "platform-tools" \
             "ndk;$NDK_VERSION"
           echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
