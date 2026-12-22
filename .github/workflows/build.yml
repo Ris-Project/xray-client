@@ -145,6 +145,6 @@ jobs:
             - `universal` — semua arsitektur
             - varian `fdroid` memakai appId `com.v2ray.ang.fdroid` (bisa dipasang berdampingan)
 
-            APK ditandatangani keystore CI per-build — uninstall versi lama bila instal gagal.
+            APK ditandatangani dengan keystore stabil — update bisa dipasang langsung tanpa uninstall.
           files: apks/*.apk
-          prerelease: true
+          prerelease: false
