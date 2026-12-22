@@ -542,8 +542,8 @@ class _ServerInfoCard extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_right,
-              color: Color(0xFF1F2937).withValues(alpha: 0.45)),
+          Icon(Icons.chevron_right,
+              color: const Color(0xFF1F2937).withValues(alpha: 0.45)),
         ],
       ),
     );

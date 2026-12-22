@@ -85,10 +85,10 @@ class AboutScreen extends StatelessWidget {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.code,
                           size: 15,
-                          color: Color(0xFF1F2937).withValues(alpha: 0.55),
+                          color: const Color(0xFF1F2937).withValues(alpha: 0.55),
                         ),
                         const SizedBox(width: 6),
                         Text(
