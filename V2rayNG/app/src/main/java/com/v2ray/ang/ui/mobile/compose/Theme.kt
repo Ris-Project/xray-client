@@ -226,3 +226,26 @@ fun AppTheme(
         }
     }
 }
+
+/**
+ * Theme wrapper for the config page, which sits on top of the navy promo-art backdrop:
+ * it always applies a dark color scheme so every text and icon there renders in light
+ * colors and stays clearly readable over the artwork, regardless of the system theme.
+ * Bold typography is preserved.
+ */
+@Composable
+fun ArtBackdropTheme(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val dynamicColor by ThemeManager.dynamicColorEnabled.collectAsState()
+    val colorScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            dynamicDarkColorScheme(context)
+        else -> DarkColor
+    }
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = BoldTypography
+    ) {
+        content()
+    }
+}
