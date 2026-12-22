@@ -1,7 +1,9 @@
+import 'dart:ui';
+
 import 'package:material_ui/material_ui.dart';
 
-/// Kartu putih bersih ala NetMod (di atas latar terang hangat).
-/// Nama kelas dipertahankan (GlassCard) agar semua layar tetap kompak.
+/// Kartu kaca transparan (backdrop blur) yang dipakai di atas background
+/// peta dunia — memberi efek "transparan" seperti aplikasi VPN premium.
 class GlassCard extends StatelessWidget {
   const GlassCard({
     super.key,
@@ -17,7 +19,7 @@ class GlassCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
 
-  /// Warna permukaan khusus (opsional); default putih bersih.
+  /// Warna permukaan khusus (opsional); default putih transparan.
   final Color? color;
 
   @override
@@ -25,20 +27,19 @@ class GlassCard extends StatelessWidget {
     final radius = BorderRadius.circular(borderRadius);
     return ClipRRect(
       borderRadius: radius,
-      child: Material(
-        color: color ?? Colors.white,
-        elevation: 1,
-        shadowColor: const Color(0xFF1F2937).withValues(alpha: 0.10),
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(
-            color: const Color(0xFF1F2937).withValues(alpha: 0.08),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Material(
+          color: color ?? Colors.white.withValues(alpha: 0.08),
+          shape: RoundedRectangleBorder(
+            borderRadius: radius,
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
           ),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          customBorder: RoundedRectangleBorder(borderRadius: radius),
-          child: Padding(padding: padding, child: child),
+          child: InkWell(
+            onTap: onTap,
+            customBorder: RoundedRectangleBorder(borderRadius: radius),
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       ),
     );

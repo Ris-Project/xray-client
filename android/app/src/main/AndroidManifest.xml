@@ -3,7 +3,7 @@
          server otomatis dari sumber admin (tanpa install ulang). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="NetModPro"
+        android:label="Xray Tunnel"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

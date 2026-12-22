@@ -30,12 +30,12 @@ class AboutScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(9),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE2574C).withValues(alpha: 0.18),
+                      color: const Color(0xFF2E9BFF).withValues(alpha: 0.18),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.shield,
-                      color: Color(0xFFEE6C5F),
+                      color: Color(0xFF3FC1FF),
                       size: 24,
                     ),
                   ),
@@ -45,7 +45,7 @@ class AboutScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
-                      color: Color(0xFF1F2937),
+                      color: Colors.white,
                     ),
                   ),
                 ],
@@ -58,11 +58,11 @@ class AboutScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      'NetModPro — Xray Tunneling',
+                      'Xray Tunneling',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF1F2937),
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -70,7 +70,7 @@ class AboutScreen extends StatelessWidget {
                       'Fast · Secure · Stable',
                       style: TextStyle(
                         fontSize: 12,
-                        color: const Color(0xFF1F2937).withValues(alpha: 0.6),
+                        color: Colors.white.withValues(alpha: 0.7),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -79,23 +79,23 @@ class AboutScreen extends StatelessWidget {
                       'Server dikelola otomatis oleh admin.',
                       style: TextStyle(
                         fontSize: 13,
-                        color: const Color(0xFF1F2937).withValues(alpha: 0.75),
+                        color: Colors.white.withValues(alpha: 0.8),
                       ),
                     ),
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.code,
                           size: 15,
-                          color: const Color(0xFF1F2937).withValues(alpha: 0.55),
+                          color: Colors.white54,
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'Developer: RiswanTSM  •  Versi 1.0.12',
+                          'Developer: RiswanTSM  •  Versi 1.0.5',
                           style: TextStyle(
                             fontSize: 12,
-                            color: const Color(0xFF1F2937).withValues(alpha: 0.7),
+                            color: Colors.white.withValues(alpha: 0.75),
                           ),
                         ),
                       ],
@@ -115,7 +115,7 @@ class AboutScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF1F2937),
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -123,7 +123,7 @@ class AboutScreen extends StatelessWidget {
                       contentPadding: EdgeInsets.zero,
                       secondary: const Icon(
                         Icons.rocket_launch_outlined,
-                        color: Color(0xFFEE6C5F),
+                        color: Color(0xFF3FC1FF),
                       ),
                       title: const Text(
                         'Connect otomatis saat aplikasi dibuka',
@@ -138,7 +138,7 @@ class AboutScreen extends StatelessWidget {
                       contentPadding: EdgeInsets.zero,
                       secondary: const Icon(
                         Icons.restart_alt,
-                        color: Color(0xFFEE6C5F),
+                        color: Color(0xFF3FC1FF),
                       ),
                       title: const Text(
                         'Reconnect otomatis',
@@ -148,7 +148,7 @@ class AboutScreen extends StatelessWidget {
                         'Sambungkan kembali saat koneksi terputus',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF1F2937).withValues(alpha: 0.6),
+                          color: Colors.white.withValues(alpha: 0.6),
                         ),
                       ),
                       value: s.autoReconnectOnDisconnect,
@@ -160,7 +160,7 @@ class AboutScreen extends StatelessWidget {
                       contentPadding: EdgeInsets.zero,
                       secondary: const Icon(
                         Icons.system_update_outlined,
-                        color: Color(0xFFEE6C5F),
+                        color: Color(0xFF3FC1FF),
                       ),
                       title: const Text(
                         'Mulai saat perangkat dinyalakan',
@@ -186,7 +186,7 @@ class AboutScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF1F2937),
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -195,19 +195,19 @@ class AboutScreen extends StatelessWidget {
                       dense: true,
                       leading: const Icon(
                         Icons.vpn_key_outlined,
-                        color: Color(0xFFEE6C5F),
+                        color: Color(0xFF3FC1FF),
                       ),
                       title: const Text('Izin VPN', style: TextStyle(fontSize: 14)),
                       subtitle: Text(
                         'Tampilkan dialog izin koneksi VPN sistem',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF1F2937).withValues(alpha: 0.6),
+                          color: Colors.white.withValues(alpha: 0.6),
                         ),
                       ),
                       trailing: const Icon(
                         Icons.chevron_right,
-                        color: Color(0xFF9AA4AE),
+                        color: Colors.white54,
                       ),
                       onTap: () async {
                         final granted =
@@ -230,7 +230,7 @@ class AboutScreen extends StatelessWidget {
                       dense: true,
                       leading: const Icon(
                         Icons.notifications_outlined,
-                        color: Color(0xFFEE6C5F),
+                        color: Color(0xFF3FC1FF),
                       ),
                       title: const Text(
                         'Izin notifikasi',
@@ -240,12 +240,12 @@ class AboutScreen extends StatelessWidget {
                         'Agar status VPN tampil di notifikasi',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Color(0xFF1F2937).withValues(alpha: 0.6),
+                          color: Colors.white.withValues(alpha: 0.6),
                         ),
                       ),
                       trailing: const Icon(
                         Icons.chevron_right,
-                        color: Color(0xFF9AA4AE),
+                        color: Colors.white54,
                       ),
                       onTap: () async {
                         final granted = await SingBox.instance
@@ -278,7 +278,7 @@ class AboutScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF1F2937),
+                        color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -286,7 +286,7 @@ class AboutScreen extends StatelessWidget {
                       'Core: ${SingBox.instance.core.name}',
                       style: TextStyle(
                         fontSize: 13,
-                        color: Color(0xFF1F2937).withValues(alpha: 0.8),
+                        color: Colors.white.withValues(alpha: 0.85),
                       ),
                     ),
                     const SizedBox(height: 4),
@@ -295,7 +295,7 @@ class AboutScreen extends StatelessWidget {
                       '${SingBox.instance.runtimeInfo?.singBoxVersion ?? "-"}',
                       style: TextStyle(
                         fontSize: 13,
-                        color: Color(0xFF1F2937).withValues(alpha: 0.8),
+                        color: Colors.white.withValues(alpha: 0.85),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -304,7 +304,7 @@ class AboutScreen extends StatelessWidget {
                       'Hysteria2, TUIC, dan WireGuard.',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Color(0xFF1F2937).withValues(alpha: 0.6),
+                        color: Colors.white.withValues(alpha: 0.6),
                       ),
                     ),
                   ],
@@ -325,7 +325,7 @@ class AboutScreen extends StatelessWidget {
                   children: [
                     const Icon(
                       Icons.terminal,
-                      color: Color(0xFFEE6C5F),
+                      color: Color(0xFF3FC1FF),
                       size: 22,
                     ),
                     const SizedBox(width: 12),
@@ -338,20 +338,20 @@ class AboutScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF1F2937),
+                              color: Colors.white,
                             ),
                           ),
                           Text(
                             'Lihat log live dari core sing-box',
                             style: TextStyle(
                               fontSize: 12,
-                              color: Color(0xFF1F2937).withValues(alpha: 0.6),
+                              color: Colors.white.withValues(alpha: 0.6),
                             ),
                           ),
                         ],
                       ),
                     ),
-                    const Icon(Icons.chevron_right, color: Color(0xFF9AA4AE)),
+                    const Icon(Icons.chevron_right, color: Colors.white54),
                   ],
                 ),
               ),

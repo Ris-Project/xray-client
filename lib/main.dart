@@ -17,7 +17,7 @@ Future<void> main() async {
   await SingBox.instance.initialize(
     const SingBoxOptions(
       android: SingBoxAndroidOptions(
-        notificationTitle: 'NetModPro',
+        notificationTitle: 'Xray Tunnel',
         notificationContent: 'Terhubung - trafik melewati tunnel',
         notificationIcon: 'ic_vpn',
       ),
@@ -28,103 +28,103 @@ Future<void> main() async {
   // init() bersifat best-effort; jangan blokir peluncuran aplikasi.
   unawaited(controller.init());
 
-  runApp(NetModProApp(controller: controller));
+  runApp(XrayTunnelApp(controller: controller));
 }
 
 /// Widget utama aplikasi.
 
-class NetModProApp extends StatelessWidget {
-  const NetModProApp({super.key, required this.controller});
+class XrayTunnelApp extends StatelessWidget {
+  const XrayTunnelApp({super.key, required this.controller});
 
   final VpnController controller;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'NetModPro',
+      title: 'Xray Tunnel',
       debugShowCheckedModeBanner: false,
-      theme: _netModProTheme(),
+      theme: _netModTheme(),
       home: HomeShell(controller: controller),
     );
   }
 
-  /// Tema gaya NetMod: latar terang hangat, kartu putih bersih, aksen
-  /// coral/merah khas NetMod (marka "N"), teks tinta gelap.
-  static ThemeData _netModProTheme() {
-    const accent = Color(0xFFE2574C); // coral NetMod
+  /// Tema biru "teknologi" gaya Xray Tunneling: latar transparan di atas
+  /// background peta dunia, kartu kaca, aksen biru terang.
+  static ThemeData _netModTheme() {
+    const accent = Color(0xFF2E9BFF); // biru terang
+    const deepBlue = Color(0xFF04122B); // navy gelap
 
     final scheme = ColorScheme.fromSeed(
       seedColor: accent,
-      brightness: Brightness.light,
+      brightness: Brightness.dark,
     ).copyWith(
-      primary: accent,
-      surface: const Color(0xFFF6F2F0),
-      surfaceContainerLowest: Colors.white,
-      surfaceContainerLow: const Color(0xFFFBF7F5),
-      surfaceContainer: const Color(0xFFF8F1EE),
-      surfaceContainerHigh: const Color(0xFFF3E7E3),
-      surfaceContainerHighest: const Color(0xFFEEDBD7),
+      surface: deepBlue,
+      surfaceContainerLowest: deepBlue,
+      surfaceContainerLow: const Color(0xFF0A1E3F),
+      surfaceContainer: const Color(0xFF0D2549),
+      surfaceContainerHigh: const Color(0xFF123061),
+      surfaceContainerHighest: const Color(0xFF173B77),
     );
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
+      brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFFF6F2F0),
-      appBarTheme: const AppBarTheme(
+      // Scaffold transparan supaya background peta dunia terlihat.
+      scaffoldBackgroundColor: Colors.transparent,
+      appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
-        foregroundColor: Color(0xFF1F2937),
+        foregroundColor: Colors.white,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
         titleTextStyle: TextStyle(
-          color: Color(0xFF1F2937),
+          color: Colors.white,
           fontSize: 18,
           fontWeight: FontWeight.w700,
         ),
       ),
       cardTheme: CardThemeData(
-        color: Colors.white,
+        // Kartu semi-transparan biru gelap: teks tetap terbaca di atas peta.
+        color: const Color(0xFF071B3D).withValues(alpha: 0.78),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         margin: const EdgeInsets.symmetric(horizontal: 0, vertical: 6),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: const Color(0xFF1F2937).withValues(alpha: 0.08),
-          ),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: const Color(0xCC04122B),
         surfaceTintColor: Colors.transparent,
-        indicatorColor: accent.withValues(alpha: 0.14),
+        indicatorColor: accent.withValues(alpha: 0.30),
         height: 68,
       ),
       listTileTheme: ListTileThemeData(
-        iconColor: const Color(0xFF1F2937).withValues(alpha: 0.75),
+        iconColor: Colors.white.withValues(alpha: 0.8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       dividerTheme: DividerThemeData(
-        color: const Color(0xFF1F2937).withValues(alpha: 0.10),
+        color: Colors.white.withValues(alpha: 0.12),
         thickness: 1,
       ),
-      snackBarTheme: const SnackBarThemeData(
+      snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: Color(0xFF1F2937),
-        contentTextStyle: TextStyle(color: Colors.white),
+        backgroundColor: const Color(0xFF0A1E3F),
+        contentTextStyle: const TextStyle(color: Colors.white),
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? Colors.white
-              : Colors.white60,
+              : Colors.white54,
         ),
         trackColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? accent
-              : Colors.black26,
+              : Colors.white24,
         ),
       ),
     );
@@ -150,8 +150,15 @@ class _HomeShellState extends State<HomeShell> {
       extendBody: true,
       body: Stack(
         children: [
-          // Background terang lembut ala NetMod: putih hangat dengan sapuan
-          // coral tipis — teks tinta gelap selalu terbaca.
+          // Background peta dunia transparan (muncul di semua tab).
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/world_bg.png',
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+            ),
+          ),
+          // Overlay gelap ke bawah agar teks tetap terbaca.
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -159,11 +166,11 @@ class _HomeShellState extends State<HomeShell> {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    const Color(0xFFFDF6F4),
-                    const Color(0xFFF9EAE7),
-                    const Color(0xFFF6F2F0),
+                    Colors.transparent,
+                    const Color(0xFF04122B).withValues(alpha: 0.45),
+                    const Color(0xFF04122B).withValues(alpha: 0.82),
                   ],
-                  stops: const [0.0, 0.35, 1.0],
+                  stops: const [0.0, 0.42, 1.0],
                 ),
               ),
             ),

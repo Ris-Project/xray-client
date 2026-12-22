@@ -63,12 +63,6 @@ class VpnController extends ChangeNotifier {
   /// Hasil ping terakhir terhadap server aktif (null = belum diuji).
   SingBoxPingResult? lastPing;
 
-  /// true saat tes ping server aktif sedang berjalan.
-  ///
-  /// Dipakai UI untuk menampilkan indikator berputar di kartu ping dan
-  /// mencegah klik ganda saat pengukuran masih berjalan.
-  bool pinging = false;
-
   StreamSubscription<SingBoxConnectionState>? _stateSub;
   StreamSubscription<SingBoxConnectionStats>? _statsSub;
 
@@ -89,47 +83,30 @@ class VpnController extends ChangeNotifier {
       notifyListeners();
     });
     await refreshServers();
-    // Migrasi sekali jalan: profil lama yang tersimpan belum membawa
-    // relai UDP XUDP — perbarui semuanya agar tunnel UDP langsung hidup.
-    try {
-      if (await _applyUdpRelay(servers) > 0) await refreshServers();
-    } catch (_) {
-      // Best-effort; profil baru tetap dipatch saat diimport/dipakai.
-    }
-    // ==== TUNNEL CEPAT & STABIL UNTUK SEMUA APLIKASI (ala v2rayNG/NekoBox) ====
-    // Set sekali saat aplikasi dibuka:
+    // ==== TUNING KELAJUAN & PING (target ping < 100 ms, no lag video) ====
+    // Semua aturan di bawah di-set sekali saat aplikasi dibuka:
     //
-    // 1. FAKE-IP — semua jawaban DNS diberikan INSTAN dari pool lokal
-    //    (198.18.0.0/15) dan NAMA DOMAIN dikirim ke server tunnel
-    //    (resolusi dilakukan di sisi server, persis seperti v2rayNG /
-    //    NekoBox). DNS tidak lagi jadi titik lemah: instan, tak bisa
-    //    diblok/diredirect ISP, dan pemilihan CDN video diputuskan oleh
-    //    server (lokasi server), bukan resolver publik — video & YouTube
-    //    langsung dapat jalur tercepat sesuai lokasi server.
+    // 1. PAKSA IPv4 — server tunnel (VLESS via CDN) dan banyak jaringan
+    //    seluler tidak punya IPv6 yang benar-benar bisa dipakai. Dengan
+    //    default `dual`, aplikasi bisa tampak "terhubung" tetapi trafik
+    //    menuju alamat IPv6 timeout sehingga terasa tidak bisa internetan.
+    //    Mode `ipv4` membuat DNS hanya menjawab IPv4 dan koneksi IPv6
+    //    langsung ditolak, jadi aplikasi langsung pakai IPv4.
     //
-    // 2. STRICT_ROUTE OFF — mengikuti default aplikasi tunnel yang terbukti
-    //    jalan di semua perangkat; strict (true) membuat sebagian jaringan
-    //    seluler (464xlat / DNS operator) kehilangan koneksi sebagian app.
+    // 2. DNS TERCEPAT — pakai resolver publik Cloudflare 1.1.1.1 dan
+    //    1.0.0.1 (sama seperti aplikasi referensi). Resolusi nama yang
+    //    cepat mempercepat buka halaman & mulai putar video.
     //
-    // 3. QUIC (HTTP/3) TIDAK DIBLOKIR & TANPA PAKSAAN IPv4 — sejak v1.0.5
-    //    QUIC diblokir dan IPv6 ditolak, padahal di aplikasi lain (dengan
-    //    akun yang sama) YouTube berjalan lewat QUIC. Kini diperlakukan
-    //    sama seperti aplikasi lain: QUIC lewat bila server mendukung,
-    //    otomatis jatuh ke TCP bila tidak — tidak ada lagi blok yang
-    //    membuat buffering/nge-lag.
-    //
-    // 4. SEMUA APLIKASI lewat tunnel — TUN auto_route memakai default
-    //    route penuh tanpa filter aplikasi. Hanya aplikasi ini sendiri
-    //    yang dikecualikan (bypassApps), supaya fetch daftar server admin
-    //    ("Update server") selalu berhasil bahkan saat tunnel bermasalah.
-    _box.configOptions = const SingBoxConfigOptions(
-      dns: SingBoxDnsOptions(fakeIp: true),
-      tun: SingBoxTunOptions(strictRoute: false),
-    );
+    // 3. BLOKIR QUIC (UDP 443 / HTTP-3) — QUIC lewat tunnel VLESS+WS via
+    //    CDN sering berasap/lossy sehingga YouTube & TikTok buffering.
+    //    Diblokir, aplikasi video otomatis memakai HTTP/2 over TCP yang
+    //    jauh lebih stabil melalui tunnel -> streaming halus tanpa lag.
     try {
       await _box.updateRoutingRules(
         (rules) => rules.copyWith(
-          bypassApps: const ['com.example.xray_client_starter'],
+          ipVersion: SingBoxIpVersion.ipv4,
+          dnsServers: const ['1.1.1.1', '1.0.0.1'],
+          blockQuic: true,
         ),
       );
     } catch (_) {
@@ -167,7 +144,6 @@ class VpnController extends ChangeNotifier {
         final content = await _loadDefaultServersAsset();
         if (content.isNotEmpty) {
           final imported = await _box.importServerConfigs(content);
-          await _applyUdpRelay(imported);
           if (imported.isNotEmpty && activeServer == null) {
             await _box.setActiveServerConfig(imported.first.id);
           }
@@ -228,7 +204,6 @@ class VpnController extends ChangeNotifier {
         if (identity == null || known.contains(identity)) continue;
         try {
           final imported = await _box.importServerConfigs(line);
-          await _applyUdpRelay(imported);
           if (imported.isNotEmpty) {
             added++;
             known.add(identity);
@@ -268,70 +243,6 @@ class VpnController extends ChangeNotifier {
     } finally {
       client.close();
     }
-  }
-
-  /// ==== RELAI UDP (XUDP) — PERBAIKAN KECEPATAN YANG SESUNGGUHNYA ====
-  ///
-  /// Outbound VLESS/VMess/Trojan dengan transport WS/TCP berjalan di atas
-  /// TCP. Tanpa `packet_encoding`, sing-box TIDAK mengirim paket UDP lewat
-  /// tunnel — paket diam-diam dibuang. Akibatnya:
-  ///
-  /// * QUIC/HTTP-3 (YouTube, TikTok, Instagram) mencoba UDP 443, tidak
-  ///   pernah dapat jawaban (blackhole), aplikasi menunggu timeout lalu
-  ///   baru jatuh ke TCP — video terasa LELET dan TIDAK STABIL;
-  /// * DNS UDP 53 lewat tunnel mati (dulu dicatat "DNS UDP via tunnel
-  ///   mati" di v1.0.7) — gejala yang sama;
-  /// * VoIP/game/dll yang butuh UDP tidak jalan.
-  ///
-  /// Aplikasi tunnel yang lancar (v2rayNG, NetMod, NekoBox) SELALU
-  /// mengirim UDP lewat XUDP untuk server Xray. Dengan menyisipkan
-  /// `packet_encoding: "xudp"`, perilaku UDP kita identik dengan mereka —
-  /// QUIC langsung jalan, streaming halus.
-  static const _udpRelayTypes = {
-    'vless',
-    'vmess',
-    'trojan',
-    'shadowsocks',
-  };
-
-  /// Sisipkan `packet_encoding: "xudp"` ke JSON outbound [configJson].
-  ///
-  /// Idempoten (tidak menambah dua kali) dan aman: JSON yang bukan
-  /// outbound tunggal / tipe lain dikembalikan apa adanya.
-  static String _withUdpRelay(String configJson) {
-    try {
-      final decoded = jsonDecode(configJson);
-      if (decoded is Map &&
-          _udpRelayTypes.contains(decoded['type']) &&
-          decoded['packet_encoding'] == null) {
-        decoded['packet_encoding'] = 'xudp';
-        return jsonEncode(decoded);
-      }
-    } catch (_) {
-      // Bukan JSON outbound tunggal (mis. config penuh) — biarkan apa adanya.
-    }
-    return configJson;
-  }
-
-  /// Pastikan SEMUA profil di [configs] membawa relai UDP XUDP.
-  ///
-  /// Mengembalikan jumlah profil yang berhasil diperbarui (0 = semuanya
-  /// sudah membawa XUDP). Kegagalan satu profil tidak menghentikan yang
-  /// lain.
-  Future<int> _applyUdpRelay(Iterable<SingBoxServerConfig> configs) async {
-    var patched = 0;
-    for (final c in configs) {
-      final fixed = _withUdpRelay(c.config);
-      if (fixed == c.config) continue;
-      try {
-        if (await _box.updateServerConfig(c.copyWith(config: fixed))) {
-          patched++;
-        }
-      } on SingBoxException {
-        // Gagal memperbarui satu profil — lanjut ke profil berikutnya.
-      }
-    }
-    return patched;
   }
 
   /// Identitas ringkas profil tersimpan: `nama|host|port`.
@@ -413,11 +324,7 @@ class VpnController extends ChangeNotifier {
         status: SingBoxConnectionStatus.connecting,
       );
       notifyListeners();
-      // Pengaman terakhir: profil yang dipakai core PASTI membawa relai
-      // UDP XUDP (idempoten — profil lama/baru sama-sama tercakup).
-      await _box.connectToServer(
-        server.copyWith(config: _withUdpRelay(server.config)),
-      );
+      await _box.connectToServer(server);
     } on SingBoxPermissionException {
       // Pengguna menolak dialog izin VPN.
     } on SingBoxException catch (e) {
@@ -448,25 +355,10 @@ class VpnController extends ChangeNotifier {
   }
 
   /// Ping server aktif (HTTP HEAD melalui tunnel).
-  ///
-  /// Bisa dipanggil berulang kali dari UI (kartu ping bisa diklik): setiap
-  /// klik mengukur ulang latency dan memperbarui angka `ms` di layar.
-  /// Selama pengukuran berjalan [pinging] bernilai true; hasil lama tetap
-  /// ditampilkan sampai hasil baru siap. Jika pengukuran gagal, hasilnya
-  /// ditandai Gagal (bukan melempar exception ke UI).
   Future<void> pingActive() async {
-    if (pinging) return;
-    pinging = true;
+    final result = await _box.pingCurrentServer();
+    lastPing = result;
     notifyListeners();
-    try {
-      final result = await _box.pingCurrentServer();
-      lastPing = result;
-    } on SingBoxException catch (e) {
-      lastPing = SingBoxPingResult.failure(e.message);
-    } finally {
-      pinging = false;
-      notifyListeners();
-    }
   }
 
   /// Simpan pengaturan baru ke plugin.
