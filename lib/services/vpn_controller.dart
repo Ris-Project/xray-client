@@ -69,13 +69,6 @@ class VpnController extends ChangeNotifier {
   /// mencegah klik ganda saat pengukuran masih berjalan.
   bool pinging = false;
 
-  /// Log event APLIKASI (bukan log engine): pesan status seperti
-  /// "Diconect ke Xray Tunnel RiswanTSM" saat berhasil tersambung dan
-  /// "Disconnect — Xray Tunnel RiswanTSM" saat terputus. Ditampilkan
-  /// dengan warna KUNING di halaman Log Engine. Disimpan di controller
-  /// supaya tetap muncul walau halaman log dibuka belakangan.
-  final List<SingBoxLogEntry> appLogEvents = [];
-
   StreamSubscription<SingBoxConnectionState>? _stateSub;
   StreamSubscription<SingBoxConnectionStats>? _statsSub;
 
@@ -88,13 +81,7 @@ class VpnController extends ChangeNotifier {
       // Ping otomatis sekali tepat setelah tersambung, supaya kartu server
       // di beranda langsung menampilkan latency (gaya aplikasi premium).
       if (s.status == SingBoxConnectionStatus.connected && !wasActive) {
-        // Pesan kuning di Log Engine saat berhasil tersambung.
-        _addAppEvent('Diconect ke Xray Tunnel RiswanTSM');
         unawaited(_autoPing());
-      } else if (s.status == SingBoxConnectionStatus.disconnected &&
-          wasActive) {
-        // Pesan kuning di Log Engine saat koneksi diputus.
-        _addAppEvent('Disconnect — Xray Tunnel RiswanTSM');
       }
     });
     _statsSub = _box.watchConnectionStats().listen((s) {
@@ -131,6 +118,11 @@ class VpnController extends ChangeNotifier {
         (rules) => rules.copyWith(
           ipVersion: SingBoxIpVersion.ipv4,
           blockQuic: true,
+          // Aplikasi ini sendiri TIDAK masuk tunnel (TUN exclude_package):
+          // fetch daftar server admin berjalan langsung lewat internet
+          // normal, sehingga "Update server" tetap berhasil bahkan saat
+          // tunnel sedang mati atau tersambung ke server yang bermasalah.
+          bypassApps: const ['com.example.xray_client_starter'],
         ),
       );
     } catch (_) {
@@ -208,23 +200,36 @@ class VpnController extends ChangeNotifier {
     return lines.join('\n');
   }
 
-  /// Update daftar server OTOMATIS dari sumber admin di [remoteServersUrl].
+  /// Sinkronkan daftar server dengan daftar terbaru dari admin
+  /// ([remoteServersUrl]) — MENGANTIKAN seluruh daftar, bukan hanya
+  /// menambah.
   ///
-  /// Hanya MENAMBAH server baru (tidak menghapus profil yang sudah ada di
-  /// perangkat). Mengembalikan jumlah server baru yang berhasil ditambahkan
-  /// (0 = daftar sudah terbaru). Melempar exception jika jaringan gagal.
-  Future<int> updateServersFromRemote() async {
-    if (updatingServers) return 0;
+  /// Langkahnya:
+  /// 1. Semua link dari daftar admin yang belum ada di perangkat diimport.
+  /// 2. Semua profil lama yang TIDAK ada lagi di daftar admin dihapus
+  ///    otomatis — begitu admin memperbarui server, server lama lenyap
+  ///    sendiri dan aplikasi tidak pernah tersambung ke server mati.
+  /// 3. Jika daftar berubah, server pertama di daftar admin dijadikan
+  ///    server aktif (mengikuti config terbaru admin). Jika tunnel sedang
+  ///    tersambung, koneksi di-restart agar langsung memakai server baru.
+  ///
+  /// Mengembalikan `(jumlahDitambahkan, jumlahDihapus)`. Melempar exception
+  /// jika jaringan gagal.
+  Future<(int, int)> updateServersFromRemote() async {
+    if (updatingServers) return (0, 0);
     updatingServers = true;
     notifyListeners();
     try {
       final content = await _fetchRemoteServers();
-      if (content.isEmpty) return 0;
+      if (content.isEmpty) return (0, 0);
 
+      final remoteIdentities = remoteIdentitiesOf(content);
+
+      // 1) Import link admin yang belum ada di perangkat.
       var added = 0;
-      final known = servers.map((c) => _configIdentity(c)).toSet();
+      final known = servers.map((c) => configIdentity(c)).toSet();
       for (final line in content.split('\n')) {
-        final identity = _linkIdentity(line);
+        final identity = linkIdentity(line);
         if (identity == null || known.contains(identity)) continue;
         try {
           final imported = await _box.importServerConfigs(line);
@@ -236,15 +241,52 @@ class VpnController extends ChangeNotifier {
           // Link tidak valid / format tidak didukung — lewati.
         }
       }
+      await refreshServers();
 
-      if (added > 0) {
-        await refreshServers();
-        if (activeServer == null && servers.isNotEmpty) {
-          await _box.setActiveServerConfig(servers.first.id);
-          await refreshServers();
+      // 2) Hapus profil lama yang tidak ada lagi di daftar admin.
+      var removed = 0;
+      for (final id in staleConfigIds(servers, remoteIdentities)) {
+        try {
+          await _box.removeServerConfig(id);
+          removed++;
+        } on SingBoxException {
+          // Profil bermasalah diabaikan; dicoba lagi saat sinkronisasi
+          // berikutnya.
         }
       }
-      return added;
+      await refreshServers();
+
+      // 3) Ikuti daftar admin: server pertama daftar terbaru dijadikan
+      //    server aktif.
+      final changed = added > 0 || removed > 0;
+      if (changed) {
+        SingBoxServerConfig? pick;
+        for (final identity in remoteIdentities) {
+          for (final config in servers) {
+            if (configIdentity(config) == identity) {
+              pick = config;
+              break;
+            }
+          }
+          if (pick != null) break;
+        }
+        pick ??= servers.isEmpty ? null : servers.first;
+        if (pick != null && activeServer?.id != pick.id) {
+          await _box.setActiveServerConfig(pick.id);
+          await refreshServers();
+          // Tunnel sedang jalan? Restart diam-diam agar langsung memakai
+          // server terbaru tanpa perlu disconnect manual.
+          if (_box.status.isActive && !busy) {
+            try {
+              await _box.disconnect();
+              await _box.connectToActiveServer();
+            } on SingBoxException {
+              // Biarkan pengguna menekan tombol Connect secara manual.
+            }
+          }
+        }
+      }
+      return (added, removed);
     } finally {
       updatingServers = false;
       notifyListeners();
@@ -270,22 +312,58 @@ class VpnController extends ChangeNotifier {
   }
 
   /// Identitas ringkas profil tersimpan: `nama|host|port`.
-  static String _configIdentity(SingBoxServerConfig c) =>
+  static String configIdentity(SingBoxServerConfig c) =>
       '${c.name}|${c.server}|${c.port}';
 
   /// Identitas ringkas sebuah share link: `nama|host|port`.
-  /// Mengembalikan null jika link tidak dapat diparse.
-  static String? _linkIdentity(String link) {
+  /// Mengembalikan null jika link tidak dapat diparse (termasuk baris
+  /// komentar / teks biasa yang kebetulan terlihat seperti authority URI).
+  static String? linkIdentity(String link) {
     try {
       final uri = Uri.parse(link.trim());
-      if (uri.host.isEmpty) return null;
+      final host = uri.host;
+      // Host valid tidak pernah berisi spasi atau percent-encoding; ini
+      // menyaring baris komentar bergaya `// teks` yang di-parse Uri
+      // sebagai authority.
+      if (host.isEmpty || host.contains('%') || host.contains(' ')) {
+        return null;
+      }
       final name = uri.fragment.isEmpty ? '' : Uri.decodeFull(uri.fragment);
       final port = uri.port == 0 ? 443 : uri.port;
-      return '$name|${uri.host}|$port';
+      return '$name|$host|$port';
     } catch (_) {
       return null;
     }
   }
+
+  /// Identitas semua link valid dalam teks daftar admin, urut sesuai file
+  /// (server pertama = server utama admin), duplikat dibuang. Baris komentar
+  /// (`#`, `//`, `;`) dan baris kosong diabaikan.
+  static Set<String> remoteIdentitiesOf(String content) {
+    final identities = <String>{};
+    for (final line in content.split('\n')) {
+      final trimmed = line.trim();
+      if (trimmed.isEmpty ||
+          trimmed.startsWith('#') ||
+          trimmed.startsWith('//') ||
+          trimmed.startsWith(';')) {
+        continue;
+      }
+      final identity = linkIdentity(trimmed);
+      if (identity != null) identities.add(identity);
+    }
+    return identities;
+  }
+
+  /// Id profil yang sudah TIDAK ADA di daftar admin — profil inilah yang
+  /// dihapus otomatis saat sinkronisasi.
+  static List<String> staleConfigIds(
+    List<SingBoxServerConfig> configs,
+    Set<String> remoteIdentities,
+  ) => [
+    for (final config in configs)
+      if (!remoteIdentities.contains(configIdentity(config))) config.id,
+  ];
 
   /// Ping otomatis sekali setelah tunnel tersambung (best-effort).
   Future<void> _autoPing() async {
@@ -295,23 +373,6 @@ class VpnController extends ChangeNotifier {
     } catch (_) {
       // Abaikan kegagalan ping otomatis; pengguna tetap bisa ping manual.
     }
-  }
-
-  /// Simpan pesan event aplikasi (konek / disconnect) ke daftar log kustom
-  /// yang tampil KUNING di halaman Log Engine.
-  void _addAppEvent(String message) {
-    appLogEvents.add(
-      SingBoxLogEntry(
-        level: SingBoxLogLevel.info,
-        message: message,
-        receivedAt: DateTime.now(),
-      ),
-    );
-    // Batasi jumlah event supaya daftar tidak tumbuh tanpa batas.
-    if (appLogEvents.length > 200) {
-      appLogEvents.removeRange(0, appLogEvents.length - 200);
-    }
-    notifyListeners();
   }
 
   /// Muat ulang daftar server dan server aktif dari penyimpanan plugin.

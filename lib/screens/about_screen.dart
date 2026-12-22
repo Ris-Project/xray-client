@@ -3,10 +3,9 @@ import 'package:sing_box/sing_box.dart';
 
 import '../services/vpn_controller.dart';
 import '../widgets/glass_card.dart';
-import 'logs_screen.dart';
 
-/// Tab Tentang: identitas aplikasi, info engine, pengaturan, izin Android,
-/// dan pintu masuk ke log engine — semuanya di atas kartu kaca transparan.
+/// Tab Tentang: identitas aplikasi, info engine, pengaturan, dan izin
+/// Android — semuanya di atas kartu kaca transparan.
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key, required this.controller});
 
@@ -92,7 +91,7 @@ class AboutScreen extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          'Developer: RiswanTSM  •  Versi 1.0.7',
+                          'Developer: RiswanTSM  •  Versi 1.0.8',
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.white.withValues(alpha: 0.75),
@@ -312,50 +311,6 @@ class AboutScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
 
-              // ---------- Log engine ----------
-              GlassCard(
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => LogsScreen(controller: controller),
-                    ),
-                  );
-                },
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.terminal,
-                      color: Color(0xFF3FC1FF),
-                      size: 22,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Log Engine',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          Text(
-                            'Lihat log live dari core sing-box',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.white.withValues(alpha: 0.6),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.chevron_right, color: Colors.white54),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
               Center(
                 child: Text(
                   'Dikembangkan oleh RiswanTSM',

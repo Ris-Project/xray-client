@@ -14,19 +14,21 @@ class ServersScreen extends StatelessWidget {
 
   final VpnController controller;
 
-  /// Tarik daftar server terbaru dari sumber admin, lalu tampilkan hasilnya.
+  /// Tarik daftar server terbaru dari sumber admin — server lama yang sudah
+  /// tidak ada di daftar admin ikut terhapus otomatis.
   Future<void> _updateFromAdmin(BuildContext context) async {
     try {
-      final added = await controller.updateServersFromRemote();
+      final (added, removed) = await controller.updateServersFromRemote();
       if (!context.mounted) return;
+      final message = switch ((added, removed)) {
+        (0, 0) => 'Daftar server sudah terbaru',
+        (_, 0) => 'Update berhasil: $added server baru ditambahkan',
+        (0, _) => 'Update berhasil: $removed server lama dihapus',
+        (_, _) => 'Update berhasil: $added server baru ditambahkan, '
+            '$removed server lama dihapus',
+      };
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            added > 0
-                ? 'Update berhasil: $added server baru ditambahkan'
-                : 'Daftar server sudah terbaru',
-          ),
-        ),
+        SnackBar(content: Text(message)),
       );
     } catch (_) {
       if (!context.mounted) return;
