@@ -23,8 +23,5 @@
 #   [ua], [crlf], [cr], [lf], dan [split] (payload dikirim dua tahap).
 # - Baris yang diawali tanda '#' adalah komentar dan diabaikan aplikasi.
 # ------------------------------------------------------------------
-sgg1.seni-sanggar.my.id:80@cutee:123#SSH - SG 01
-sgg1.seni-sanggar.my.id:443@cutee:123#SSH - SG 01 TLS
-sgg1.seni-sanggar.my.id:22@cutee:123#SSH - SG 01 Direct
 sgg1.seni-sanggar.my.id:80@cutee:123#XL Edukasi Jabar | HEAD / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf] | 104.18.106.64:80
 sgg1.seni-sanggar.my.id:80@cutee:123#XL Edukasi Jatim | HEAD / HTTP/1.1[crlf]Host: io.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf] | 104.17.3.81:80
