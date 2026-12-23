@@ -2,12 +2,15 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateBottomPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -45,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -59,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.extension.toTrafficString
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.ui.mobile.compose.ArtBackdropTheme
@@ -71,6 +77,7 @@ import com.v2ray.ang.ui.mobile.SettingsActivity
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.MainViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -84,13 +91,13 @@ fun MainScreen(
     val groups = uiState.groups
     val isLoading by mainViewModel.isLoading.collectAsStateWithLifecycle()
     val isRunning = uiState.isRunning
-    val displayText = mainViewModel.formatStatus(uiState.status)
     val selectedGuid = uiState.selectedGuid
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
     val updatePrompt by mainViewModel.updatePrompt.collectAsStateWithLifecycle()
+    val announcement by mainViewModel.announcement.collectAsStateWithLifecycle()
+    val announceUnread by mainViewModel.announceUnread.collectAsStateWithLifecycle()
 
-    val isDarkTheme = LocalDarkTheme.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -102,6 +109,41 @@ fun MainScreen(
     var showDelInvalidConfirm by remember { mutableStateOf(false) }
     var showSubscriptionUpdateDialog by remember { mutableStateOf(false) }
     var showDonationDialog by remember { mutableStateOf(false) }
+
+    // Connection-card live state: session duration since the tunnel started and the
+    // session traffic totals (written every second by the core stats ticker).
+    var connectedAt by remember { mutableLongStateOf(0L) }
+    var nowTick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(isRunning) {
+        if (isRunning) {
+            if (connectedAt == 0L) connectedAt = System.currentTimeMillis()
+            while (true) {
+                nowTick = System.currentTimeMillis()
+                delay(1000)
+            }
+        } else {
+            connectedAt = 0L
+            nowTick = 0L
+        }
+    }
+    val sessionSeconds = if (isRunning && connectedAt > 0L) (nowTick - connectedAt) / 1000 else 0L
+
+    var statUp by remember { mutableLongStateOf(0L) }
+    var statDown by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            statUp = MmkvManager.decodeSettingsLong(AppConfig.CACHE_STAT_SESSION_UP, 0L)
+            statDown = MmkvManager.decodeSettingsLong(AppConfig.CACHE_STAT_SESSION_DOWN, 0L)
+            delay(1000)
+        }
+    }
+
+    // Admin broadcast (kirimbc.txt): fetch once per launch, auto-open when unread.
+    var showAnnouncement by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { mainViewModel.fetchAnnouncement() }
+    LaunchedEffect(announcement) {
+        if (announcement != null) showAnnouncement = true
+    }
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
@@ -112,6 +154,16 @@ fun MainScreen(
             showRemoveConfirm = ServerDeleteTarget(guid, profileName)
         } else {
             onAction(MainAction.RemoveServer(guid))
+        }
+    }
+
+    // Tapping a config card (or its Connect button): select it and start the tunnel;
+    // when it is already selected but not running, just start the tunnel.
+    val connectFromCard: (String) -> Unit = { guid ->
+        if (guid == selectedGuid && !isRunning) {
+            onAction(MainAction.ToggleService)
+        } else {
+            onAction(MainAction.SelectServer(guid))
         }
     }
 
@@ -130,8 +182,6 @@ fun MainScreen(
     }
 
     val latestGroups by rememberUpdatedState(groups)
-    // Height of the floating connection bar, so the server lists can scroll clear of it.
-    var bottomBarHeightPx by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }
@@ -185,6 +235,28 @@ fun MainScreen(
     }
     if (showDonationDialog) {
         DonationQrisDialog(onDismiss = { showDonationDialog = false })
+    }
+
+    announcement?.let { message ->
+        if (showAnnouncement) {
+            AlertDialog(
+                onDismissRequest = {
+                    showAnnouncement = false
+                    mainViewModel.markAnnouncementRead()
+                },
+                title = { Text(stringResource(R.string.announce_title)) },
+                text = { Text(message) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showAnnouncement = false
+                        mainViewModel.markAnnouncementRead()
+                    }) {
+                        Text(stringResource(R.string.announce_ok))
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+        }
     }
 
     updatePrompt?.let { update ->
@@ -259,6 +331,8 @@ fun MainScreen(
                         isLoading = isLoading,
                         showSearch = showSearch,
                         searchQuery = searchQuery,
+                        showAnnounceDot = announceUnread,
+                        onAnnounceClick = { if (announcement != null) showAnnouncement = true },
                         onSearchQueryChange = { onAction(MainAction.Search(it)) },
                         onSearchClose = {
                             onAction(MainAction.Search(""))
@@ -286,7 +360,6 @@ fun MainScreen(
                 floatingActionButton = {},
             ) { innerPadding ->
                 val layoutDirection = LocalLayoutDirection.current
-                val bottomBarHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
 
                 Box(Modifier.fillMaxSize()) {
                     // The brand artwork as the full-page background, shown behind every state.
@@ -316,13 +389,13 @@ fun MainScreen(
                             },
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(top = innerPadding.calculateTopPadding(), bottom = bottomBarHeight)
+                                .padding(top = innerPadding.calculateTopPadding(), bottom = innerPadding.calculateBottomPadding())
                         )
 
                         2 -> WaAdminScreen(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(top = innerPadding.calculateTopPadding(), bottom = bottomBarHeight)
+                                .padding(top = innerPadding.calculateTopPadding(), bottom = innerPadding.calculateBottomPadding())
                         )
 
                         else -> {
@@ -337,9 +410,17 @@ fun MainScreen(
                                             end = innerPadding.calculateEndPadding(layoutDirection)
                                         )
                                 ) {
-                                    BrandBanner(
+                                    HomeHeaderCard(
                                         onJoinChannel = { Utils.openUri(context, AppConfig.WA_CHANNEL_URL) },
                                         onDonate = { showDonationDialog = true }
+                                    )
+                                    ConnectionStatusCard(
+                                        isRunning = isRunning,
+                                        sessionSeconds = sessionSeconds,
+                                        totalUp = statUp,
+                                        totalDown = statDown,
+                                        onToggle = { onAction(MainAction.ToggleService) },
+                                        onRefresh = { onAction(MainAction.TestCurrentServer) }
                                     )
 
                                     if (groups.size > 1) {
@@ -357,8 +438,9 @@ fun MainScreen(
                                                 }
                                             }
                                         )
-                                        SectionHeader(stringResource(R.string.config_section_list))
                                     }
+
+                                    SectionHeader(stringResource(R.string.config_section_list))
 
                                     HorizontalPager(
                                         state = pagerState,
@@ -390,11 +472,12 @@ fun MainScreen(
                                                 }
                                             },
                                             onRemoveServer = removeServer,
+                                            onConnectCard = connectFromCard,
                                             contentPadding = PaddingValues(
                                                 start = 0.dp,
                                                 top = 0.dp,
                                                 end = 0.dp,
-                                                bottom = bottomBarHeight + 8.dp
+                                                bottom = innerPadding.calculateBottomPadding() + 12.dp
                                             )
                                         )
                                     }
@@ -406,7 +489,7 @@ fun MainScreen(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(top = innerPadding.calculateTopPadding())
-                                        .padding(bottom = bottomBarHeight + 8.dp),
+                                        .padding(bottom = innerPadding.calculateBottomPadding()),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
@@ -427,22 +510,6 @@ fun MainScreen(
                             }
                         }
                     }
-                    MainBottomBar(
-                        displayText = displayText,
-                        isRunning = isRunning,
-                        isDarkTheme = isDarkTheme,
-                        onAction = onAction,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            // Measure the full distance from the screen bottom to the top
-                            // of the bar (gap to the navigation bar + bar itself), so the
-                            // config lists scroll clear of the whole floating pill.
-                            .onSizeChanged { bottomBarHeightPx = it.height }
-                            // The content Box spans the whole screen behind the bottom
-                            // navigation bar; lift the connect pill above it, otherwise
-                            // the navigation bar paints over the pill completely.
-                            .padding(bottom = innerPadding.calculateBottomPadding())
-                    )
                 }
             }
         }
@@ -471,99 +538,269 @@ private fun SectionHeader(title: String) {
     )
 }
 
+/** Soft glow blue used across the mockup-style cards and pills. */
+private val AccentBlue = Color(0xFF2F6FEF)
+private val AccentBlueBright = Color(0xFF1E88E5)
+private val AccentGreen = Color(0xFF35D383)
+private val AccentRed = Color(0xFFE53935)
+
 @Composable
-private fun BrandBanner(
+private fun HomeHeaderCard(
     onJoinChannel: () -> Unit,
     onDonate: () -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
-        // Wide brand banner artwork: long horizontally, short vertically, with the
-        // app branding overlaid on the glowing tunnel art.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(112.dp)
-                .clip(RoundedCornerShape(14.dp))
-        ) {
-            Image(
-                painter = painterResource(R.drawable.brand_banner),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize()
-            )
-            // Left-side scrim so the brand text stays readable over the bright art.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            // Rounded-square logo tile with a glowing border, like the mockup.
             Box(
-                Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(Color(0x66000000), Color(0x1F000000), Color(0x00000000))
-                        )
-                    )
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .matchParentSize()
-                    .padding(horizontal = 14.dp)
+                    .size(54.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xFF07123A).copy(alpha = 0.85f))
+                    .border(1.5.dp, AccentBlue.copy(alpha = 0.9f), RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center
             ) {
                 Image(
                     painter = painterResource(R.drawable.brand_logo),
                     contentDescription = null,
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(44.dp)
                 )
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                    Text(
-                        text = stringResource(R.string.brand_tagline),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xE6FFFFFF)
-                    )
-                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Text(
+                    text = stringResource(R.string.brand_tagline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xB3FFFFFF)
+                )
             }
         }
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
+            modifier = Modifier.padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             TextButton(onClick = onDonate) {
                 Icon(
                     painter = painterResource(R.drawable.ic_donate_24dp),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurface
+                    modifier = Modifier.size(16.dp),
+                    tint = Color.White
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     stringResource(R.string.brand_donate_button),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = Color.White
                 )
             }
             TextButton(onClick = onJoinChannel) {
                 Icon(
                     painter = painterResource(R.drawable.ic_promotion_24dp),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.onSurface
+                    modifier = Modifier.size(16.dp),
+                    tint = Color.White
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     stringResource(R.string.brand_join_wa_channel),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = Color.White
                 )
             }
         }
     }
+}
+
+@Composable
+private fun ConnectionStatusCard(
+    isRunning: Boolean,
+    sessionSeconds: Long,
+    totalUp: Long,
+    totalDown: Long,
+    onToggle: () -> Unit,
+    onRefresh: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+    ) {
+        // Status card: shield + state, duration and session traffic, globe art on the right.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF07123A).copy(alpha = 0.72f))
+                .border(1.dp, AccentBlue.copy(alpha = 0.75f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_shield_check_24dp),
+                            contentDescription = null,
+                            tint = if (isRunning) AccentGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(
+                                text = stringResource(R.string.status_connection),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color(0xCCFFFFFF)
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (isRunning) R.string.status_connected else R.string.status_not_connected
+                                ),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isRunning) AccentGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_stopwatch_24dp),
+                            contentDescription = null,
+                            tint = Color(0xB3FFFFFF),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = formatSessionDuration(sessionSeconds),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White
+                        )
+                        StatDivider()
+                        Icon(
+                            painter = painterResource(R.drawable.ic_download_24dp),
+                            contentDescription = null,
+                            tint = Color(0xB3FFFFFF),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = totalDown.toTrafficString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White
+                        )
+                        StatDivider()
+                        Icon(
+                            painter = painterResource(R.drawable.ic_upload_24dp),
+                            contentDescription = null,
+                            tint = Color(0xB3FFFFFF),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = totalUp.toTrafficString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White
+                        )
+                    }
+                }
+                Spacer(Modifier.width(6.dp))
+                Image(
+                    painter = painterResource(R.drawable.brand_globe),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(88.dp)
+                        .alpha(if (isRunning) 1f else 0.45f)
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(modifier = Modifier.fillMaxWidth()) {
+            // Big toggle pill: Connect / Disconnect.
+            Box(
+                modifier = Modifier
+                    .weight(1.55f)
+                    .height(48.dp)
+                    .clip(CircleShape)
+                    .background(if (isRunning) Color(0xFF1565C0) else AccentBlueBright)
+                    .clickable(onClick = onToggle),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(
+                            if (isRunning) R.drawable.ic_stop_24dp else R.drawable.ic_flash_on_24dp
+                        ),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(
+                            if (isRunning) R.string.disconnect_button else R.string.connect_button
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            // Refresh pill: re-test the current config so the user sees it is alive.
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF07123A).copy(alpha = 0.72f))
+                    .border(1.dp, AccentBlue.copy(alpha = 0.75f), CircleShape)
+                    .clickable(onClick = onRefresh),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_refresh_24dp),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.refresh_button),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatDivider() {
+    Spacer(Modifier.width(8.dp))
+    Box(
+        Modifier
+            .width(1.dp)
+            .height(12.dp)
+            .background(Color(0x40FFFFFF))
+    )
+    Spacer(Modifier.width(8.dp))
+}
+
+/** 00:12:34 style session duration. */
+private fun formatSessionDuration(totalSeconds: Long): String {
+    val hours = totalSeconds / 3600
+    val minutes = (totalSeconds % 3600) / 60
+    val seconds = totalSeconds % 60
+    return String.format("%02d:%02d:%02d", hours, minutes, seconds)
 }

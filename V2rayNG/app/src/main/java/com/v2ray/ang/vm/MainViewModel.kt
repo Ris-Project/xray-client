@@ -21,6 +21,7 @@ import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.TestServiceMessage
+import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServerAffiliationInfo
 import com.v2ray.ang.dto.entities.ServersCache
@@ -45,6 +46,7 @@ import com.v2ray.ang.ui.mobile.main.MainUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.buildServerRowUiModel
+import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.CancellationException
@@ -200,6 +202,54 @@ class MainViewModel(
     /** Non-null when a newer app release was detected — the UI shows the update prompt. */
     private val _updatePrompt = MutableStateFlow<CheckUpdateResult?>(null)
     val updatePrompt: StateFlow<CheckUpdateResult?> = _updatePrompt.asStateFlow()
+
+    /**
+     * Admin broadcast announcement (kirimbc.txt). Non-null while an announcement text is
+     * available for display; [announceUnread] drives the top-bar notification dot.
+     */
+    private val _announcement = MutableStateFlow<String?>(null)
+    val announcement: StateFlow<String?> = _announcement.asStateFlow()
+
+    private val _announceUnread = MutableStateFlow(false)
+    val announceUnread: StateFlow<Boolean> = _announceUnread.asStateFlow()
+
+    /**
+     * Fetches the admin broadcast file. Empty text, "OFF" or a leading "#" disables the
+     * announcement; otherwise it is shown once per unique message (the shown hash is
+     * persisted, so users are not nagged with the same text on every launch).
+     */
+    fun fetchAnnouncement() {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val raw = HttpUtil.getUrlContent(
+                    UrlContentRequest(url = AppConfig.APP_BROADCAST_URL, timeout = 5000)
+                )?.trim().orEmpty()
+                val message = when {
+                    raw.isEmpty() -> null
+                    raw.equals("OFF", ignoreCase = true) -> null
+                    raw.startsWith("#") -> null
+                    else -> raw
+                } ?: return@launch
+                val hash = message.hashCode().toString()
+                if (hash == MmkvManager.decodeSettingsString(AppConfig.PREF_ANNOUNCE_LAST_HASH)) {
+                    // Already shown before: keep the text available for the bell button,
+                    // but do not pop the dialog again.
+                    _announcement.value = message
+                    return@launch
+                }
+                MmkvManager.encodeSettings(AppConfig.PREF_ANNOUNCE_LAST_HASH, hash)
+                _announcement.value = message
+                _announceUnread.value = true
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "Failed to fetch announcement", e)
+            }
+        }
+    }
+
+    /** Clears the top-bar notification dot once the announcement dialog was displayed. */
+    fun markAnnouncementRead() {
+        _announceUnread.value = false
+    }
 
     // ---------- Keyword filtering ----------
     private var filterJob: Job? = null

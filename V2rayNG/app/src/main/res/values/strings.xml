@@ -360,6 +360,14 @@
     <string name="log_clear">Bersihkan Log</string>
     <string name="config_section_pick">Pilih Jenis Config</string>
     <string name="config_section_list">Daftar Config</string>
+    <!-- Connection card + announcement (fixed wording like the BaseTunnel mockup). -->
+    <string name="status_connection" translatable="false">Connection Status</string>
+    <string name="status_connected" translatable="false">Connected</string>
+    <string name="status_not_connected" translatable="false">Not Connected</string>
+    <string name="refresh_button" translatable="false">Refresh</string>
+    <string name="country_indonesia" translatable="false">Indonesia</string>
+    <string name="announce_title" translatable="false">Pengumuman</string>
+    <string name="announce_ok" translatable="false">OK</string>
     <string name="config_status_active">Aktif</string>
     <string name="config_status_timeout">Timeout</string>
     <string name="stats_connected">Terhubung</string>

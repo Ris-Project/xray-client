@@ -55,10 +55,15 @@ object UpdateCheckerManager {
             return@withContext CheckUpdateResult(hasUpdate = false)
         }
 
-        val latestVersion = latestRelease.tagName.removePrefix("v")
+        // The release tag carries a CI suffix ("2.7.20-build.68"); compare and show only
+        // the numeric x.y.z part. Comparing the full tag made the running build always
+        // look older than its own release, so the update dialog nagged on every launch
+        // even right after updating.
+        val latestVersionFull = latestRelease.tagName.removePrefix("v")
+        val latestVersion = latestVersionFull.substringBefore("-")
         LogUtil.i(
             AppConfig.TAG,
-            "Found new version: $latestVersion (current: ${BuildConfig.VERSION_NAME})"
+            "Found release: $latestVersionFull (current: ${BuildConfig.VERSION_NAME})"
         )
 
         return@withContext if (compareVersions(latestVersion, BuildConfig.VERSION_NAME) > 0) {

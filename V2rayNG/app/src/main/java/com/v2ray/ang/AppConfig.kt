@@ -85,6 +85,7 @@ object AppConfig {
     const val PREF_ROOT_LAN_SHARING = "pref_root_lan_sharing"
     const val PREF_IS_BOOTED = "pref_is_booted"
     const val PREF_CHECK_UPDATE_PRE_RELEASE = "pref_check_update_pre_release"
+    const val PREF_ANNOUNCE_LAST_HASH = "pref_announce_last_hash"
     const val PREF_GEO_FILES_SOURCES = "pref_geo_files_sources"
     const val PREF_USE_HEV_TUNNEL = "pref_use_hev_tunnel_v2"
     const val PREF_HEV_TUNNEL_LOGLEVEL = "pref_hev_tunnel_loglevel"
@@ -138,6 +139,8 @@ object AppConfig {
     const val APP_URL = "$GITHUB_URL/Ris-Project/xray-client"
     const val APP_API_URL = "https://api.github.com/repos/Ris-Project/xray-client/releases"
     const val APP_ISSUES_URL = "$APP_URL/issues"
+    /** Admin broadcast file ("kirimbc.txt") shown to users as an announcement. */
+    const val APP_BROADCAST_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/kirimbc.txt"
     const val APP_WIKI_MODE = "$APP_URL/wiki/Mode"
     const val APP_PRIVACY_POLICY = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/README.md"
     const val APP_PROMOTION_URL = "aHR0cHM6Ly85LjIzNDQ1Ni54eXovYWJjLmh0bWw="

@@ -1,13 +1,16 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -19,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -32,6 +37,8 @@ fun MainTopBar(
     isLoading: Boolean,
     showSearch: Boolean,
     searchQuery: String,
+    showAnnounceDot: Boolean,
+    onAnnounceClick: () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onSearchClose: () -> Unit,
     onSearchToggle: (Boolean) -> Unit,
@@ -66,6 +73,26 @@ fun MainTopBar(
         },
         actions = {
             if (!showSearch) {
+                // Announcement bell (admin broadcast from kirimbc.txt) with a red dot
+                // while there is an unread announcement, like the BaseTunnel mockup.
+                IconButton(onClick = onAnnounceClick) {
+                    Box(modifier = Modifier.size(24.dp)) {
+                        Icon(
+                            painterResource(R.drawable.ic_notifications_24dp),
+                            contentDescription = stringResource(R.string.announce_title),
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                        if (showAnnounceDot) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFE53935))
+                            )
+                        }
+                    }
+                }
                 IconButton(onClick = { onSearchToggle(true) }) {
                     Icon(painterResource(R.drawable.ic_search_24dp), contentDescription = stringResource(R.string.acc_search))
                 }

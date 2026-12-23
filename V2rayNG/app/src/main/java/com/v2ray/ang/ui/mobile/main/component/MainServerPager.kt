@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,11 +40,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.EConfigType
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServersCache
@@ -70,12 +74,11 @@ internal data class ServerRowUiModel(
 )
 
 // Card styling for the dense 4-column config grid: compact rounded translucent cards
-// with a colored edge stripe and a tiny kebab menu. Text is intentionally very
-// small so long config names still read cleanly.
-private val GRID_CARD_CORNER_RADIUS = 8.dp
-private val GRID_CARD_STRIPE_WIDTH = 3.dp
-private val CardAccentColor = Color(0xFFE57373) // coral red used for the active stripe
-private val CardStripeIdleColor = Color(0xFFB0BEC5) // neutral stripe for other cards
+// with a glowing border and a tiny kebab menu, matching the BaseTunnel mockup.
+private val GRID_CARD_CORNER_RADIUS = 12.dp
+private val CardBorderIdleColor = Color(0x992F6FEF) // translucent glow blue
+private val AccentBlueBright = Color(0xFF1E88E5)
+private val ConnectPillColor = Color(0xFF1976D2)
 
 internal data class ServerGroupUiState(
     val servers: List<ServersCache> = emptyList(),
@@ -149,6 +152,7 @@ fun GroupPagerPage(
     onShareServer: (String, ProfileItem) -> Unit,
     onMoreServer: (String, ProfileItem) -> Unit,
     onRemoveServer: (String, String) -> Unit,
+    onConnectCard: (String) -> Unit,
     contentPadding: PaddingValues
 ) {
     val groupStateFlow = remember(groupId) {
@@ -179,6 +183,7 @@ fun GroupPagerPage(
         locateTarget = groupLocateTarget,
         canReorder = canReorder,
         actions = actions,
+        onConnectCard = onConnectCard,
         onLocateHandled = { groupLocateTarget?.let { mainViewModel.onAction(MainAction.LocateHandled(it)) } },
         onMoveServer = { from, to ->
             mainViewModel.onAction(MainAction.MoveServer(groupId, from, to))
@@ -196,9 +201,8 @@ private class ServerRowActions(
 )
 
 /**
- * The config list: a dense 4-per-row grid of compact cards, with small text so long
- * config names still fit. Drag-to-reorder is supported whenever the group is
- * reorderable and no filter/search is active.
+ * The config list: a dense 4-per-row grid of compact mockup-style cards. Drag-to-reorder
+ * is supported whenever the group is reorderable and no filter/search is active.
  */
 @Composable
 private fun ServerListPage(
@@ -207,6 +211,7 @@ private fun ServerListPage(
     locateTarget: LocateTarget?,
     canReorder: Boolean,
     actions: ServerRowActions,
+    onConnectCard: (String) -> Unit,
     onLocateHandled: () -> Unit,
     onMoveServer: (String, String) -> Unit,
     contentPadding: PaddingValues
@@ -241,7 +246,8 @@ private fun ServerListPage(
                     ServerItemGridCard(
                         row = row,
                         isSelected = row.guid == selectedGuid,
-                        actions = actions
+                        actions = actions,
+                        onConnect = { onConnectCard(row.guid) }
                     )
                 }
             }
@@ -280,31 +286,16 @@ private fun LocateTargetEffect(
 }
 
 /**
- * Compact status indicator: just the colored signal icon (green = alive,
- * red = timeout). The delay value itself is shown under the name.
- */
-@Composable
-private fun ServerStatusChip(testDelayMillis: Long) {
-    if (testDelayMillis == 0L) return
-    val active = testDelayMillis > 0L
-    Icon(
-        painter = painterResource(R.drawable.ic_signal_bars_24dp),
-        contentDescription = null,
-        tint = if (active) Color(0xFF35D383) else colorPingRed,
-        modifier = Modifier.size(12.dp)
-    )
-}
-
-/**
- * Compact grid card for the 4-per-row config grid: a translucent rounded card with a
- * colored edge stripe, small text (so long config names still fit on two lines), the
- * protocol line, the optional delay value and a tiny kebab menu on the right.
+ * Mockup-style grid card for the 4-per-row config grid: protocol glyph on top, small
+ * centered name, Indonesia flag row and a small Connect pill, with a tiny kebab menu
+ * in the corner. Tapping the card or the pill selects the config and connects it.
  */
 @Composable
 private fun ServerItemGridCard(
     row: ServerRowUiModel,
     isSelected: Boolean,
-    actions: ServerRowActions
+    actions: ServerRowActions,
+    onConnect: () -> Unit
 ) {
     val testResult = if (row.testDelayMillis == 0L) {
         ""
@@ -316,102 +307,112 @@ private fun ServerItemGridCard(
     } else {
         null
     }
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(GRID_CARD_CORNER_RADIUS))
-            // Semi-transparent dark card so the bright text pops against the colorful
-            // artwork while the backdrop still shows through.
+            // Semi-transparent dark card with a glowing blue border; the selected
+            // config gets a brighter border so it stands out.
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
-            .clickable { actions.select(row.guid) }
+            .border(
+                width = if (isSelected) 1.5.dp else 1.dp,
+                color = if (isSelected) AccentBlueBright else CardBorderIdleColor,
+                shape = RoundedCornerShape(GRID_CARD_CORNER_RADIUS)
+            )
+            .clickable(onClick = onConnect)
             .semantics {
                 if (selectedStateDescription != null) {
                     stateDescription = selectedStateDescription
                 }
             }
+            .padding(top = 8.dp, bottom = 8.dp, start = 3.dp, end = 3.dp)
     ) {
-        // Colored edge stripe: accent when selected, neutral otherwise.
-        Box(
-            Modifier
-                .width(GRID_CARD_STRIPE_WIDTH)
-                .fillMaxHeight()
-                .background(if (isSelected) CardAccentColor else CardStripeIdleColor)
-        )
-
         Column(
-            Modifier
-                .weight(1f)
-                .padding(start = 6.dp, end = 2.dp, top = 6.dp, bottom = 6.dp)
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth()
         ) {
+            // Protocol glyph: terminal for SSH, flash bolt for the V2Ray family.
+            Icon(
+                painter = painterResource(
+                    if (row.profile.configType == EConfigType.SSH) {
+                        R.drawable.ic_terminal_24dp
+                    } else {
+                        R.drawable.ic_flash_v2ray_24dp
+                    }
+                ),
+                contentDescription = null,
+                tint = AccentBlueBright,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = row.remarks,
-                fontSize = 10.sp,
-                lineHeight = 12.sp,
+                fontSize = 9.sp,
+                lineHeight = 11.sp,
+                textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth()
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (row.subscriptionBadge.isNotBlank()) {
-                    Box(
-                        Modifier
-                            .size(12.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
-                        Alignment.Center
-                    ) {
-                        Text(
-                            row.subscriptionBadge.uppercase(),
-                            fontSize = 7.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Spacer(Modifier.width(4.dp))
-                }
-                ServerStatusChip(row.testDelayMillis)
-                if (row.testDelayMillis != 0L) {
-                    Spacer(Modifier.width(4.dp))
-                }
+                Icon(
+                    painter = painterResource(R.drawable.ic_flag_indonesia),
+                    contentDescription = null,
+                    modifier = Modifier.size(11.dp)
+                )
+                Spacer(Modifier.width(3.dp))
                 Text(
-                    text = row.statistics,
+                    text = stringResource(R.string.country_indonesia),
                     fontSize = 8.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = Color(0xCCFFFFFF),
+                    maxLines = 1
                 )
             }
             // The delay result only appears once a test has produced a value.
             if (testResult.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(3.dp))
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = testResult,
                     fontSize = 8.sp,
                     color = if (row.testDelayMillis < 0L) colorPingRed else colorPing,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    maxLines = 1
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            // Small Connect pill.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(24.dp)
+                    .clip(CircleShape)
+                    .background(if (isSelected) AccentBlueBright else ConnectPillColor)
+                    .clickable(onClick = onConnect),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.connect_button),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1
                 )
             }
         }
 
-        // Tiny kebab menu on the right edge; the icon itself is the touch target.
-        Box(
-            contentAlignment = Alignment.Center,
+        // Tiny kebab menu in the top-right corner; the icon itself is the touch target.
+        Icon(
+            painter = painterResource(R.drawable.ic_more_vert_24dp),
+            contentDescription = stringResource(R.string.acc_more),
+            tint = Color(0x99FFFFFF),
             modifier = Modifier
-                .width(22.dp)
-                .fillMaxHeight()
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_more_vert_24dp),
-                contentDescription = stringResource(R.string.acc_more),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .size(16.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { actions.more(row.guid, row.profile) }
-            )
-        }
+                .align(Alignment.TopEnd)
+                .size(15.dp)
+                .padding(1.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .clickable { actions.more(row.guid, row.profile) }
+        )
     }
 }
 
