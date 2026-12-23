@@ -76,7 +76,11 @@ internal fun TvMainDialogs(
     }
     shareTarget?.let { target ->
         TvActionDialog(
-            serverMenuActions(target.profile.configType.isComplexType(), target.origin.action == ProfileRowAction.More),
+            serverMenuActions(
+                target.profile.configType.isComplexType(),
+                target.origin.action == ProfileRowAction.More,
+                target.profile,
+            ),
             { stringResource(it.labelRes) },
             { action ->
                 shareTarget = null

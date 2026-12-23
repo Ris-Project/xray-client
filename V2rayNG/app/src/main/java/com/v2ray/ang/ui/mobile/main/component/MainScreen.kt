@@ -371,10 +371,16 @@ fun MainScreen(
                                             onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
                                             onEditServer = { guid, profile -> onAction(MainAction.EditServer(guid, profile)) },
                                             onShareServer = { guid, profile ->
-                                                shareTarget = Triple(guid, profile, false)
+                                                // Admin subscription configs stay locked; the user's own
+                                                // profiles ("Config Saya") get the edit/delete menu.
+                                                if (isUserOwnedConfig(profile)) {
+                                                    shareTarget = Triple(guid, profile, false)
+                                                }
                                             },
                                             onMoreServer = { guid, profile ->
-                                                shareTarget = Triple(guid, profile, true)
+                                                if (isUserOwnedConfig(profile)) {
+                                                    shareTarget = Triple(guid, profile, true)
+                                                }
                                             },
                                             onRemoveServer = removeServer,
                                             contentPadding = PaddingValues(

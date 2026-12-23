@@ -131,6 +131,12 @@ Selain config otomatis dari admin, sekarang ada editor **Tambah Config SSH** (me
 - Catatan penting: **akun harus akun SSH asli yang valid di server**. Popup "Akun SSH ditolak server" berarti tunnel berfungsi tetapi user/password ditolak server — ganti akun di editor ini atau di `configs/gratisssh.txt` (tanpa build ulang APK).
 
 
+## Perbaikan v2.7.13 (Log "Terhubung" + Hapus Config Sendiri)
+
+1. **Log kini bilang "Koneksi terhubung (nama config)"** begitu tes koneksi pertama sukses - sebelumnya hanya muncul "Tes koneksi: X ms", dan baris "Koneksi diputus" dari sesi sebelumnya membuat koneksi sukses kelihatan seperti gagal.
+2. **Tes koneksi otomatis saat konek**: 2,5 detik setelah VPN berhasil start, aplikasi otomatis menjalankan tes koneksi - angka **ms** langsung muncul di Log dan di bilah koneksi tanpa harus menekan apa pun, baik mode V2Ray maupun SSH.
+3. **Config buatan sendiri bisa dihapus**: config di grup **"Config Saya"** (hasil Tambah Config SSH / import) kini punya menu **Edit** dan **Hapus** (titik tiga di kartu config). Config langganan admin tetap terkunci (dikelola otomatis, tidak boleh dihapus manual).
+
 ## Perbaikan "Masih Gak Bisa Internetan" (v2.7.12)
 
 Diagnosis live di server SSH gratis (dropbear di balik bug websocket) menemukan akar masalah datanya: **DNS di sisi server flaky** - nama yang sama bisa gagal 12/12 ("Connect failed") lalu normal lagi, jadi login SSH sukses tetapi semua koneksi data (tes koneksi gstatic, browsing) mati. Perbaikan di aplikasi:

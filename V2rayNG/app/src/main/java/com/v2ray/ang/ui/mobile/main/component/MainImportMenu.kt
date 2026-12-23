@@ -55,18 +55,38 @@ internal enum class ServerMenuAction(
 }
 
 /**
- * When true, configs are managed by the admin (RiswanTSM) and locked in the UI:
- * users cannot edit, share, delete, or manually import configs.
+ * When true, configs from the admin subscription groups are locked in the UI: the
+ * admin (RiswanTSM) owns them and their index is replaced wholesale on every
+ * subscription update. Profiles the user created themselves stay fully usable.
  */
 internal const val CONFIG_LOCK_ENABLED = true
+
+/**
+ * True when [profile] belongs to the user themselves: it lives in the "Config Saya"
+ * group (every manual import/"Tambah Config" lands there) or has no subscription at
+ * all. These profiles may be edited and deleted from the UI even under the config
+ * lock - that is the whole point of the group, and the fix for "hapus config saya".
+ * Admin subscription profiles (subId set to an admin group) stay locked.
+ */
+internal fun isUserOwnedConfig(profile: ProfileItem): Boolean =
+    profile.subscriptionId.isNullOrEmpty() ||
+            profile.subscriptionId == com.v2ray.ang.AppConfig.USER_CONFIG_SUB_ID
 
 internal fun serverMenuActions(
     isComplexProfile: Boolean,
     includeManagementActions: Boolean,
+    profile: ProfileItem,
 ): List<ServerMenuAction> {
-    // Configs are fully admin-managed: no share, no edit, and no delete in any menu.
-    // Deletion only ever happens through the admin subscription auto-replace.
-    if (CONFIG_LOCK_ENABLED) return emptyList()
+    // Admin-owned configs: no share, no edit, and no delete in any menu. Deletion only
+    // ever happens through the admin subscription auto-replace. The user's own configs
+    // ("Config Saya") stay editable and deletable.
+    if (CONFIG_LOCK_ENABLED) {
+        return if (isUserOwnedConfig(profile)) {
+            listOf(ServerMenuAction.Edit, ServerMenuAction.Delete)
+        } else {
+            emptyList()
+        }
+    }
     return ServerMenuAction.entries.filter { action ->
         (includeManagementActions || action.isShareAction) &&
                 (!isComplexProfile || action.supportsComplexProfiles)
@@ -107,6 +127,7 @@ fun ShareMethodDialog(
     val menuActions = serverMenuActions(
         isComplexProfile = profile.configType.isComplexType(),
         includeManagementActions = more,
+        profile = profile,
     )
     SelectListDialog(
         options = menuActions,

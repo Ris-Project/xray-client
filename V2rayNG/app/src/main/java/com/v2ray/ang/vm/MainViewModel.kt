@@ -55,6 +55,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -112,6 +113,9 @@ class MainViewModel(
 
     // Probe results are finite and must remain lossless until the ViewModel coalesces them.
     private val mainServiceEventChannel = Channel<MainServiceEvent>(Channel.UNLIMITED)
+
+    /** Auto connection test scheduled right after a successful start (shows the ms). */
+    private var autoConnectTestJob: kotlinx.coroutines.Job? = null
 
     private val serviceReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -245,6 +249,7 @@ class MainViewModel(
             MainServiceEvent.StateStartSuccess -> {
                 toastSuccess(R.string.toast_services_success)
                 updateRunningState(true)
+                scheduleAutoConnectTest()
             }
 
             is MainServiceEvent.StateStartFailure -> {
@@ -1057,6 +1062,24 @@ class MainViewModel(
         testCurrentServerRealPingService("")
     }
 
+    /**
+     * Runs the connection test automatically a moment after a successful start: the
+     * delay (ms) then appears in the log and on the connection bar without the user
+     * having to tap anything - the same "connect and it shows ms" behavior as HTTP
+     * Custom. The "Koneksi terhubung (...)" log line is written by the service when
+     * this first test succeeds. Cancelled implicitly when the service stops (the
+     * isRunning guard inside testCurrentServerRealPing rejects stale runs).
+     */
+    private fun scheduleAutoConnectTest() {
+        autoConnectTestJob?.cancel()
+        autoConnectTestJob = viewModelScope.launch {
+            delay(AUTO_CONNECT_TEST_DELAY_MS)
+            if (uiState.value.isRunning) {
+                testCurrentServerRealPing()
+            }
+        }
+    }
+
     private fun onTestsFinished(requestId: String, cancelled: Boolean = false) {
         if (testRequests.completeBulk(requestId) == null) return
         // The service may have saved results that the UI hasn't flushed yet.
@@ -1249,5 +1272,8 @@ class MainViewModel(
     private companion object {
         const val SEARCH_QUERY_KEY = "main_search_query"
         const val TEST_RESULT_FLUSH_INTERVAL_MS = 500L
+
+        /** Wait a moment after start success before the automatic connection test runs. */
+        const val AUTO_CONNECT_TEST_DELAY_MS = 2_500L
     }
 }

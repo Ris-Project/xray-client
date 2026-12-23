@@ -65,6 +65,15 @@ object CoreServiceManager {
     /** Fires the stale-config auto-heal once per service run, after the SSH data path first proves healthy. */
     private val sshAutoUpdateFired = AtomicBoolean(false)
 
+    /**
+     * Pending "Koneksi terhubung" line: armed on every core start/reload and fired by
+     * the first successful connection test, so the log shows a clear "connected" entry
+     * (with the profile name) right where the old "Koneksi diputus" line used to make
+     * a successful session look like a failure.
+     */
+    @Volatile
+    private var connectedAnnouncePending = false
+
     @Volatile
     private var isReloading = false
 
@@ -167,6 +176,7 @@ object CoreServiceManager {
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
 
         currentConfig = config
+        connectedAnnouncePending = true
         var tunFd = vpnInterface?.fd ?: 0
         val dialerMode = BrowserDialerMode.from(config.browserDialerMode)
         val dialerAddr = if (dialerMode != null) {
@@ -251,6 +261,7 @@ object CoreServiceManager {
             ConnectionHistoryManager.record(it.remarks, it.configType.name, started = false)
             ConnectionLogManager.log("Koneksi diputus (${it.remarks})")
         }
+        connectedAnnouncePending = false
         val service = getService() ?: return false
 
         networkMonitor?.unregister()
@@ -499,6 +510,10 @@ object CoreServiceManager {
                 }
             }
             if (time >= 0L) {
+                if (connectedAnnouncePending) {
+                    connectedAnnouncePending = false
+                    ConnectionLogManager.ok("Koneksi terhubung (${currentConfig?.remarks.orEmpty()})")
+                }
                 ConnectionLogManager.ok("Tes koneksi: $time ms")
                 if (sshMode && sshAutoUpdateFired.compareAndSet(false, true)) {
                     // The data path just proved healthy: pull the admin's latest config
