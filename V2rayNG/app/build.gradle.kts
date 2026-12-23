@@ -23,8 +23,8 @@ android {
         applicationId = "com.v2ray.ang"
         minSdk = 24
         targetSdk = 37
-        versionCode = 771
-        versionName = "2.5.3"
+        versionCode = 772
+        versionName = "2.6.0"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {
@@ -164,6 +164,9 @@ androidComponents {
 dependencies {
     // Core Libraries
     implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar", "*.jar"))))
+
+    // SSH tunnel (SSH profiles; JSch serves direct-tcpip channels through the SSH server)
+    implementation(libs.jsch)
 
     // AndroidX Core Libraries
     implementation(libs.androidx.core.ktx)

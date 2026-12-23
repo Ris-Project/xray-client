@@ -18,6 +18,7 @@ import com.v2ray.ang.dto.ConnectionTestResult
 import com.v2ray.ang.dto.OutboundTrafficStat
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.BrowserDialerMode
+import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.MmkvManager
@@ -73,9 +74,17 @@ object CoreServiceManager {
 
     /**
      * Checks if the V2Ray service is running.
+     * The SSH tunnel counts as running once its local SOCKS port is bound; brief SSH
+     * reconnects happen underneath without stopping the service.
      * @return True if the service is running, false otherwise.
      */
-    fun isRunning() = coreController.isRunning
+    fun isRunning(): Boolean {
+        return if (SshTunnelManager.isSshMode()) {
+            SshTunnelManager.isBound()
+        } else {
+            coreController.isRunning
+        }
+    }
 
     /**
      * Gets the name of the currently running server.
@@ -131,11 +140,6 @@ object CoreServiceManager {
         val config = MmkvManager.decodeServerConfig(guid) ?: error("Failed to decode server config")
 
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
-        val result = CoreConfigManager.getV2rayConfig(service, guid)
-        LogUtil.d(AppConfig.TAG, result.content)
-        if (!result.status) {
-            error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
-        }
 
         currentConfig = config
         var tunFd = vpnInterface?.fd ?: 0
@@ -153,10 +157,22 @@ object CoreServiceManager {
         if (dialerAddr.isNotNullEmpty()) {
             CoreNativeManager.reconcileBrowserDialer(dialerAddr)
         }
-        coreController.startLoop(result.content, tunFd)
 
-        if (!isRunning()) {
-            error("Core failed to start")
+        if (config.configType == EConfigType.SSH) {
+            // SSH profiles cannot run inside the Xray core (no SSH outbound in Xray-core):
+            // the SSH client itself takes over the local SOCKS port the tunnel stack consumes.
+            SshTunnelManager.start(config)
+        } else {
+            val result = CoreConfigManager.getV2rayConfig(service, guid)
+            LogUtil.d(AppConfig.TAG, result.content)
+            if (!result.status) {
+                error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
+            }
+            coreController.startLoop(result.content, tunFd)
+
+            if (!isRunning()) {
+                error("Core failed to start")
+            }
         }
 
         if (browserDialer != null) {
@@ -197,7 +213,9 @@ object CoreServiceManager {
         networkMonitor = null
         currentVpnInterface = null
 
-        if (isRunning()) {
+        if (SshTunnelManager.isSshMode()) {
+            SshTunnelManager.stop()
+        } else if (isRunning()) {
             CoroutineScope(Dispatchers.IO).launch {
                 try {
                     coreController.stopLoop()
@@ -264,7 +282,11 @@ object CoreServiceManager {
             connectionTestScope.coroutineContext.cancelChildren()
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload start...")
 
-            coreController.stopLoop()
+            if (SshTunnelManager.isSshMode()) {
+                SshTunnelManager.stop()
+            } else {
+                coreController.stopLoop()
+            }
             launchCore(service, tunFd, isReload = true)
 
             LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core reload finished")
@@ -284,6 +306,15 @@ object CoreServiceManager {
      * Go side format: tag,direction,value;tag,direction,value;
      */
     fun queryAllOutboundTrafficStats(): List<OutboundTrafficStat> {
+        // The SSH tunnel serves the stats itself (the core is not started in SSH mode).
+        if (SshTunnelManager.isSshMode()) {
+            val (up, down) = SshTunnelManager.consumeTrafficDelta()
+            return listOf(
+                OutboundTrafficStat(tag = AppConfig.TAG_PROXY, direction = AppConfig.UPLINK, value = up),
+                OutboundTrafficStat(tag = AppConfig.TAG_PROXY, direction = AppConfig.DOWNLINK, value = down),
+            )
+        }
+
         // The stats manager is gone once the core stops, querying it then reaches into freed state.
         if (!isRunning()) return emptyList()
 
@@ -327,9 +358,14 @@ object CoreServiceManager {
         connectionTestScope.launch {
             var time = -1L
             var errorStr = ""
+            val sshMode = SshTunnelManager.isSshMode()
 
             try {
-                time = coreController.measureDelay(SettingsManager.getDelayTestUrl())
+                time = if (sshMode) {
+                    SshTunnelManager.measureDelay(SettingsManager.getDelayTestUrl())
+                } else {
+                    coreController.measureDelay(SettingsManager.getDelayTestUrl())
+                }
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
                 errorStr = e.message?.substringAfter("\":").orEmpty()
@@ -337,7 +373,11 @@ object CoreServiceManager {
             if (time == -1L) {
                 ensureActive()
                 try {
-                    time = coreController.measureDelay(SettingsManager.getDelayTestUrl(true))
+                    time = if (sshMode) {
+                        SshTunnelManager.measureDelay(SettingsManager.getDelayTestUrl(true))
+                    } else {
+                        coreController.measureDelay(SettingsManager.getDelayTestUrl(true))
+                    }
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
                     errorStr = e.message?.substringAfter("\":").orEmpty()

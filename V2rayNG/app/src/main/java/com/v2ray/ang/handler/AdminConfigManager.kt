@@ -8,14 +8,16 @@ import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.util.LogUtil
 
 /**
- * Manages the built-in admin subscription (the only config method shown to users).
+ * Manages the built-in admin subscriptions (the only config methods shown to users).
  *
- * The admin (RiswanTSM) only edits configs/gratis.txt in the repository. On every app
- * start the app makes sure the built-in subscription exists and auto-updates it; the
- * subscription engine replaces removed/changed configs (old ones deleted). Users never
- * need to import configs manually.
+ * The admin (RiswanTSM) only edits configs/gratisv2ray.txt (v2ray links) and
+ * configs/gratisssh.txt (SSH accounts) in the repository. On every app start the app
+ * makes sure the built-in subscriptions exist and auto-update them; the subscription
+ * engine replaces removed/changed configs (old ones deleted). Users never need to
+ * import configs manually and cannot add any config of their own.
  *
- * - "Config Gratis" (Admin RiswanTSM)  <- configs/gratis.txt
+ * - "Config Gratis V2Ray" (Admin RiswanTSM) <- configs/gratisv2ray.txt
+ * - "Config Gratis SSH" (Admin RiswanTSM)   <- configs/gratisssh.txt
  * - The legacy "Config Premium" method is fully retired (premium.txt deleted from the
  *   repo): it is removed on start if an old install still has it.
  */
@@ -28,6 +30,11 @@ object AdminConfigManager {
             AppConfig.ADMIN_CONFIG_SUB_ID,
             AppConfig.ADMIN_CONFIG_SUB_REMARKS,
             AppConfig.ADMIN_CONFIG_URL
+        ),
+        BuiltinSubscription(
+            AppConfig.ADMIN_SSH_CONFIG_SUB_ID,
+            AppConfig.ADMIN_SSH_CONFIG_SUB_REMARKS,
+            AppConfig.ADMIN_SSH_CONFIG_URL
         ),
     )
 

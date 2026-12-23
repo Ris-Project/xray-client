@@ -1,0 +1,17 @@
+# Config Gratis SSH (Admin RiswanTSM)
+# ------------------------------------------------------------------
+# FORMAT akun SSH (satu akun per baris):
+#   ssh://USERNAME:PASSWORD@HOST:PORT#Nama Server
+#
+# Contoh (GANTI dengan akun SSH asli dari server RiswanTSM):
+#   ssh://riswan:pass123@sg1.server-ssh.com:22#SSH SG 1
+#
+# Catatan:
+# - Bisa juga tanpa port (port default 22):  ssh://user:pass@host#Nama
+# - Password dengan karakter khusus di-encode (contoh @ menjadi %40).
+# - Baris yang diawali tanda # adalah komentar dan diabaikan aplikasi.
+# - Akun di bawah ini hanya CONTOH FORMAT - ganti dengan akun asli agar bisa konek.
+# ------------------------------------------------------------------
+ssh://contoh:contoh123@ssh1.example-server.com:22#CONTOH SSH 1 - GANTI AKUN ASLI
+ssh://contoh:contoh123@ssh2.example-server.com:443#CONTOH SSH 2 - GANTI AKUN ASLI
+ssh://contoh:contoh123@103.0.113.10:22#CONTOH SSH 3 - GANTI AKUN ASLI

@@ -148,16 +148,23 @@ object AppConfig {
     const val DEVELOPER_WA_URL = "https://wa.me/6285888801241"
 
     /**
-     * Admin-managed automatic config source (edit the file in the configs folder of the repo).
-     * Only one method is shown to users: "Config Gratis" (Admin RiswanTSM).
+     * Admin-managed automatic config sources (edit the files in the configs folder of the repo).
+     * Two methods are shown to users, both managed by Admin RiswanTSM (users cannot add
+     * configs of their own):
+     * - "Config Gratis V2Ray" <- configs/gratisv2ray.txt (vless://, vmess://, trojan://, ...)
+     * - "Config Gratis SSH"   <- configs/gratisssh.txt (ssh://user:pass@host:port#Name)
      * The legacy "Config Premium" method is fully retired (configs/premium.txt has been
      * deleted from the repo — there is no premium tier); its ID is kept only so old
-     * installs can be cleaned up on start.
+     * installs can be cleaned up on start. gratis.txt was renamed to gratisv2ray.txt so
+     * the v2ray and SSH sources cannot be confused.
      */
     const val PREMIUM_CONFIG_SUB_ID = "premium-config-v2rayriswantsm"
     const val ADMIN_CONFIG_SUB_ID = "admin-config-v2rayriswantsm"
-    const val ADMIN_CONFIG_SUB_REMARKS = "Config Gratis"
-    const val ADMIN_CONFIG_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/gratis.txt"
+    const val ADMIN_CONFIG_SUB_REMARKS = "Config Gratis V2Ray"
+    const val ADMIN_CONFIG_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/gratisv2ray.txt"
+    const val ADMIN_SSH_CONFIG_SUB_ID = "admin-ssh-config-v2rayriswantsm"
+    const val ADMIN_SSH_CONFIG_SUB_REMARKS = "Config Gratis SSH"
+    const val ADMIN_SSH_CONFIG_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/gratisssh.txt"
     const val ADMIN_SUB_FORCE_UPDATE_THROTTLE_MS = 10 * 60 * 1000L
 
     const val DELAY_TEST_URL = "https://www.gstatic.com/generate_204"
@@ -249,6 +256,7 @@ object AppConfig {
     const val HYSTERIA = "hysteria://"
     const val HYSTERIA2 = "hysteria2://"
     const val MASQUE = "masque://"
+    const val SSH = "ssh://"
     const val HY2 = "hy2://"
     const val V2RAYNFMTS = "v2rayn://"
 

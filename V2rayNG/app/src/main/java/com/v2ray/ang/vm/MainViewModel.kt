@@ -1150,10 +1150,11 @@ class MainViewModel(
     }
 
     private fun getSubscriptions(): List<SubscriptionCache> {
-        // Configs are admin-managed: only the built-in admin subscription ("Config Gratis")
-        // is displayed. No "All" group, no user subscriptions, nothing named "Default".
+        // Configs are admin-managed: only the two built-in admin subscriptions
+        // ("Config Gratis V2Ray" and "Config Gratis SSH") are displayed, one tab each.
+        // No "All" group, no user subscriptions, nothing named "Default".
         return MmkvManager.decodeSubscriptions()
-            .filter { it.guid == AppConfig.ADMIN_CONFIG_SUB_ID }
+            .filter { it.guid == AppConfig.ADMIN_CONFIG_SUB_ID || it.guid == AppConfig.ADMIN_SSH_CONFIG_SUB_ID }
     }
 
     private fun getServerGuidList(groupId: String): List<String> =

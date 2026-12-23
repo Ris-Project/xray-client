@@ -17,6 +17,7 @@ import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.contracts.ServiceControl
 import com.v2ray.ang.contracts.Tun2SocksControl
 import com.v2ray.ang.core.CoreServiceManager
+import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
@@ -25,6 +26,7 @@ import com.v2ray.ang.root.RootLanSharing
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import java.lang.ref.SoftReference
+import java.net.Socket
 import java.util.concurrent.atomic.AtomicBoolean
 
 @SuppressLint("VpnServicePolicy")
@@ -121,6 +123,10 @@ class CoreVpnService : VpnService(), ServiceControl {
     }
 
     override fun vpnProtect(socket: Int): Boolean {
+        return protect(socket)
+    }
+
+    override fun vpnProtect(socket: Socket): Boolean {
         return protect(socket)
     }
 
@@ -247,7 +253,8 @@ class CoreVpnService : VpnService(), ServiceControl {
         // Android Q (API 29) and above: Configure metering and HTTP proxy
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             builder.setMetered(false)
-            if (MmkvManager.decodeSettingsBool(AppConfig.PREF_APPEND_HTTP_PROXY)) {
+            // SSH profiles have no Xray core, therefore no local HTTP inbound to point at.
+            if (MmkvManager.decodeSettingsBool(AppConfig.PREF_APPEND_HTTP_PROXY) && !isSelectedProfileSsh()) {
                 builder.setHttpProxy(ProxyInfo.buildDirectProxy(LOOPBACK, SettingsManager.getHttpPort()))
             }
         }
@@ -303,7 +310,9 @@ class CoreVpnService : VpnService(), ServiceControl {
      * Starts the tun2socks process with the appropriate parameters.
      */
     private fun runTun2socks() {
-        if (SettingsManager.isUsingHevTun()) {
+        // SSH profiles have no Xray core that could run a native tun inbound, so the tun
+        // must always be bridged by hev tun2socks to the SSH tunnel's local SOCKS port.
+        if (SettingsManager.isUsingHevTun() || isSelectedProfileSsh()) {
             tun2SocksService = TProxyService(
                 context = applicationContext,
                 vpnInterface = mInterface,
@@ -315,6 +324,15 @@ class CoreVpnService : VpnService(), ServiceControl {
         }
 
         tun2SocksService?.startTun2Socks()
+    }
+
+    /**
+     * True when the profile selected for this start is an SSH tunnel profile.
+     * Reads the persisted selection from the daemon process (multi-process MMKV).
+     */
+    private fun isSelectedProfileSsh(): Boolean {
+        val guid = MmkvManager.getSelectServer() ?: return false
+        return MmkvManager.decodeServerConfig(guid)?.configType == EConfigType.SSH
     }
 
     private fun stopAllService(isForced: Boolean = true) {

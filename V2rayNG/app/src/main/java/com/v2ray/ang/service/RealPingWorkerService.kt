@@ -108,6 +108,13 @@ class RealPingWorkerService(
         val retFailure = -1L
 
         val config = MmkvManager.decodeServerConfig(guid) ?: return retFailure
+        if (config.configType == EConfigType.SSH) {
+            // SSH profiles are not Xray outbounds, so the core cannot measure them;
+            // report the TCP connect time to the SSH server instead.
+            val url = config.server.orEmpty()
+            val port = config.serverPort.orEmpty().toInt()
+            return SpeedtestManager.socketConnectTime(url, port, 3000)
+        }
         if (!config.configType.isComplexType()
             && config.configType != EConfigType.HYSTERIA2
             && config.configType != EConfigType.WIREGUARD
