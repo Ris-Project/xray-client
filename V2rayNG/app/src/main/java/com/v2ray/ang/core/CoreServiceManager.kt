@@ -31,12 +31,15 @@ import com.v2ray.ang.service.DialerWebviewService
 import com.v2ray.ang.service.NetworkMonitor
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
+import com.v2ray.ang.handler.ConnectionHistoryManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import libv2ray.CoreCallbackHandler
@@ -60,6 +63,19 @@ object CoreServiceManager {
 
     /** Tun descriptor the core was started with, null in the proxy only and root run modes. */
     private var currentVpnInterface: ParcelFileDescriptor? = null
+
+    // Live session traffic (Stats tab + speed notification). One 1s tick owns the delta
+    // computation; the notification consumes the deltas accumulated since its last query.
+    private val statsLock = Any()
+    private var statsRecorderJob: Job? = null
+    private var lastTickUplink = 0L
+    private var lastTickDownlink = 0L
+    private var coreTotalUplink = 0L
+    private var coreTotalDownlink = 0L
+    private var sessionUplink = 0L
+    private var sessionDownlink = 0L
+    private var pendingNotificationUplink = 0L
+    private var pendingNotificationDownlink = 0L
 
     var serviceControl: SoftReference<ServiceControl>? = null
         set(value) {
@@ -91,6 +107,8 @@ object CoreServiceManager {
      * @return The name of the running server.
      */
     fun getRunningServerName() = currentConfig?.remarks.orEmpty()
+
+    private const val STATS_TICK_MS = 1_000L
 
     /**
      * Refer to the official documentation for [registerReceiver](https://developer.android.com/reference/androidx/core/content/ContextCompat#registerReceiver(android.content.Context,android.content.BroadcastReceiver,android.content.IntentFilter,int):
@@ -195,6 +213,9 @@ object CoreServiceManager {
 
         if (!isReload) {
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_SUCCESS, "")
+            // Riwayat + Stats: record the connect and start the 1s traffic ticker.
+            ConnectionHistoryManager.record(config.remarks, config.configType.name, started = true)
+            startStatsRecorder()
         }
         NotificationManager.startSpeedNotification()
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core started successfully")
@@ -207,6 +228,10 @@ object CoreServiceManager {
      */
     fun stopCoreLoop(): Boolean {
         connectionTestScope.coroutineContext.cancelChildren()
+        stopStatsRecorder()
+        currentConfig?.let {
+            ConnectionHistoryManager.record(it.remarks, it.configType.name, started = false)
+        }
         val service = getService() ?: return false
 
         networkMonitor?.unregister()
@@ -302,44 +327,115 @@ object CoreServiceManager {
     }
 
     /**
-     * Queries and resets all outbound traffic counters in one core call.
-     * Go side format: tag,direction,value;tag,direction,value;
+     * Queries the outbound traffic deltas accumulated since the previous call, in the
+     * Go side format semantics: tag,direction,value;tag,direction,value;
+     *
+     * The 1s stats ticker (see [trafficTick]) is the single consumer of the raw counters,
+     * so the speed notification and the Stats tab can never steal each other's deltas.
      */
-    fun queryAllOutboundTrafficStats(): List<OutboundTrafficStat> {
-        // The SSH tunnel serves the stats itself (the core is not started in SSH mode).
-        if (SshTunnelManager.isSshMode()) {
-            val (up, down) = SshTunnelManager.consumeTrafficDelta()
-            return listOf(
-                OutboundTrafficStat(tag = AppConfig.TAG_PROXY, direction = AppConfig.UPLINK, value = up),
-                OutboundTrafficStat(tag = AppConfig.TAG_PROXY, direction = AppConfig.DOWNLINK, value = down),
-            )
+    @Synchronized
+    fun queryAllOutboundTrafficStats(): List<OutboundTrafficStat> = synchronized(statsLock) {
+        val up = pendingNotificationUplink
+        val down = pendingNotificationDownlink
+        pendingNotificationUplink = 0L
+        pendingNotificationDownlink = 0L
+        listOf(
+            OutboundTrafficStat(tag = AppConfig.TAG_PROXY, direction = AppConfig.UPLINK, value = up),
+            OutboundTrafficStat(tag = AppConfig.TAG_PROXY, direction = AppConfig.DOWNLINK, value = down),
+        )
+    }
+
+    // ── session stats recorder (Stats tab) ──────────────────────────────────────
+
+    /** Resets the accumulators and starts the 1s traffic tick. */
+    private fun startStatsRecorder() {
+        synchronized(statsLock) {
+            statsRecorderJob?.cancel()
+            lastTickUplink = 0L
+            lastTickDownlink = 0L
+            coreTotalUplink = 0L
+            coreTotalDownlink = 0L
+            sessionUplink = 0L
+            sessionDownlink = 0L
+            pendingNotificationUplink = 0L
+            pendingNotificationDownlink = 0L
+            MmkvManager.encodeSettings(AppConfig.CACHE_STAT_SESSION_START, System.currentTimeMillis())
+            writeStatsSnapshot(0L, 0L, 0L, 0L)
+            statsRecorderJob = CoroutineScope(Dispatchers.IO).launch {
+                while (isActive) {
+                    delay(STATS_TICK_MS)
+                    try {
+                        trafficTick()
+                    } catch (e: Exception) {
+                        LogUtil.e(AppConfig.TAG, "StartCore-Manager: stats tick failed: ${e.message}")
+                    }
+                }
+            }
         }
+    }
 
-        // The stats manager is gone once the core stops, querying it then reaches into freed state.
-        if (!isRunning()) return emptyList()
-
-        val payload = coreController.queryAllOutboundTrafficStats()
-
-        val result = ArrayList<OutboundTrafficStat>()
-
-        payload.split(';').forEach { entry ->
-            if (entry.isBlank()) return@forEach
-
-            val parts = entry.split(',', limit = 3)
-            if (parts.size != 3) return@forEach
-
-            val value = parts[2].toLongOrNull() ?: return@forEach
-
-            result.add(
-                OutboundTrafficStat(
-                    tag = parts[0],
-                    direction = parts[1],
-                    value = value,
-                )
-            )
+    /** Stops the 1s traffic tick and zeroes the published speed values. */
+    private fun stopStatsRecorder() {
+        synchronized(statsLock) {
+            statsRecorderJob?.cancel()
+            statsRecorderJob = null
+            lastTickUplink = 0L
+            lastTickDownlink = 0L
+            coreTotalUplink = 0L
+            coreTotalDownlink = 0L
+            pendingNotificationUplink = 0L
+            pendingNotificationDownlink = 0L
+            writeStatsSnapshot(0L, 0L, 0L, 0L)
         }
-//        LogUtil.d(AppConfig.TAG, "Queried outbound traffic stats: $result")
-        return result
+    }
+
+    /**
+     * One tick: query the raw tunnel counters, compute deltas, accumulate the session
+     * totals and publish everything to MMKV for the Stats tab and the notification.
+     */
+    private fun trafficTick() {
+        synchronized(statsLock) {
+            val totals = if (SshTunnelManager.isSshMode()) {
+                // SSH mode: the tunnel manager owns monotonic byte counters.
+                SshTunnelManager.getTotalUplink() to SshTunnelManager.getTotalDownlink()
+            } else {
+                // Core mode: the core reports reset-on-query deltas; accumulate them here.
+                if (!coreController.isRunning) {
+                    return
+                }
+                coreController.queryAllOutboundTrafficStats().split(';').forEach { entry ->
+                    if (entry.isBlank()) return@forEach
+                    val parts = entry.split(',', limit = 3)
+                    if (parts.size != 3) return@forEach
+                    val value = parts[2].toLongOrNull() ?: return@forEach
+                    if (parts[0] == AppConfig.TAG_PROXY) {
+                        when (parts[1]) {
+                            AppConfig.UPLINK -> coreTotalUplink += value
+                            AppConfig.DOWNLINK -> coreTotalDownlink += value
+                        }
+                    }
+                }
+                coreTotalUplink to coreTotalDownlink
+            }
+
+            val deltaUp = (totals.first - lastTickUplink).coerceAtLeast(0L)
+            val deltaDown = (totals.second - lastTickDownlink).coerceAtLeast(0L)
+            lastTickUplink = totals.first
+            lastTickDownlink = totals.second
+            sessionUplink += deltaUp
+            sessionDownlink += deltaDown
+            pendingNotificationUplink += deltaUp
+            pendingNotificationDownlink += deltaDown
+
+            writeStatsSnapshot(deltaUp, deltaDown, sessionUplink, sessionDownlink)
+        }
+    }
+
+    private fun writeStatsSnapshot(speedUp: Long, speedDown: Long, totalUp: Long, totalDown: Long) {
+        MmkvManager.encodeSettings(AppConfig.CACHE_STAT_SPEED_UP, speedUp)
+        MmkvManager.encodeSettings(AppConfig.CACHE_STAT_SPEED_DOWN, speedDown)
+        MmkvManager.encodeSettings(AppConfig.CACHE_STAT_SESSION_UP, totalUp)
+        MmkvManager.encodeSettings(AppConfig.CACHE_STAT_SESSION_DOWN, totalDown)
     }
 
     /**

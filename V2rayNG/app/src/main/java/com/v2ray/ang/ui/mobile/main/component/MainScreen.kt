@@ -22,6 +22,8 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
@@ -61,6 +63,8 @@ import com.v2ray.ang.ui.mobile.compose.DonationQrisDialog
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.main.MainAction
+import com.v2ray.ang.ui.mobile.SettingsActivity
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -87,6 +91,7 @@ fun MainScreen(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showSearch by rememberSaveable { mutableStateOf(false) }
     val searchQuery = uiState.searchQuery
     var showDelAllConfirm by remember { mutableStateOf(false) }
@@ -220,6 +225,32 @@ fun MainScreen(
                 // Fully transparent chrome: the brand art shows through behind every UI element.
                 containerColor = Color.Transparent,
                 contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
+                bottomBar = {
+                    // BaseTunnel bottom navigation: Home, Stats, Riwayat, Pengaturan.
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                        bottomNavItems().forEachIndexed { index, item ->
+                            NavigationBarItem(
+                                selected = selectedTab == index,
+                                onClick = {
+                                    if (item.settings) {
+                                        // Pengaturan opens the existing settings screen.
+                                        context.startActivity(android.content.Intent(context, SettingsActivity::class.java))
+                                    } else {
+                                        selectedTab = index
+                                        if (selectedTab == 0) showSearch = false
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(item.iconRes),
+                                        contentDescription = stringResource(item.labelRes)
+                                    )
+                                },
+                                label = { Text(stringResource(item.labelRes)) }
+                            )
+                        }
+                    }
+                },
                 topBar = {
                     MainTopBar(
                         isLoading = isLoading,
@@ -256,120 +287,164 @@ fun MainScreen(
                 val bottomBarHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
 
                 Box(Modifier.fillMaxSize()) {
-                    // The black "X" artwork as the full-page background, shown behind
-                    // every state of the config page.
+                    // The brand artwork as the full-page background, shown behind every state.
                     Image(
                         painter = painterResource(R.drawable.brand_background),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.matchParentSize()
                     )
-                    if (groups.isNotEmpty()) {
-                        Column(
+                    when (selectedTab) {
+                        1 -> StatsScreen(
+                            isRunning = isRunning,
+                            runningServerName = remember(selectedGuid) {
+                                selectedGuid?.let { MmkvManager.decodeServerConfig(it)?.remarks }.orEmpty()
+                            },
                             modifier = Modifier
                                 .fillMaxSize()
-                                // No bottom padding: the lists run behind the floating connection bar.
-                                .padding(
-                                    start = innerPadding.calculateStartPadding(layoutDirection),
-                                    top = innerPadding.calculateTopPadding(),
-                                    end = innerPadding.calculateEndPadding(layoutDirection)
-                                )
-                        ) {
-                            BrandBanner(
-                                onJoinChannel = { Utils.openUri(context, AppConfig.WA_CHANNEL_URL) },
-                                onDonate = { showDonationDialog = true }
-                            )
+                                .padding(top = innerPadding.calculateTopPadding(), bottom = bottomBarHeight)
+                        )
 
-                            if (groups.size > 1) {
-                                GroupTabBar(
-                                    groups = groups,
-                                    selectedTabIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex),
-                                    mainViewModel = mainViewModel,
-                                    onTabClick = { targetIndex ->
-                                        scope.launch {
-                                            pagerState.navigateToPageOptimized(
-                                                targetPage = targetIndex,
-                                                animateAdjacentPage = true
-                                            )
-                                        }
-                                    }
-                                )
-                            }
+                        2 -> RiwayatScreen(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = innerPadding.calculateTopPadding(), bottom = bottomBarHeight)
+                        )
 
-                            HorizontalPager(
-                                state = pagerState,
-                                modifier = Modifier.fillMaxSize(),
-                                userScrollEnabled = true,
-                                beyondViewportPageCount = 1,
-                                key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
-                            ) { page ->
-                                val group = groups.getOrNull(page) ?: return@HorizontalPager
-
-                                GroupPagerPage(
-                                    groupId = group.id,
-                                    mainViewModel = mainViewModel,
-                                    selectedGuid = selectedGuid,
-                                    locateTarget = uiState.locateTarget,
-                                    doubleColumnDisplay = doubleColumnDisplay,
-                                    searchQuery = searchQuery,
-                                    onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
-                                    onEditServer = { guid, profile -> onAction(MainAction.EditServer(guid, profile)) },
-                                    onShareServer = { guid, profile ->
-                                        shareTarget = Triple(guid, profile, false)
-                                    },
-                                    onMoreServer = { guid, profile ->
-                                        shareTarget = Triple(guid, profile, true)
-                                    },
-                                    onRemoveServer = removeServer,
-                                    contentPadding = PaddingValues(
-                                        start = 0.dp,
-                                        top = 0.dp,
-                                        end = 0.dp,
-                                        bottom = bottomBarHeight + 8.dp
+                        else -> {
+                            if (groups.isNotEmpty()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        // No bottom padding: the lists run behind the floating connection bar.
+                                        .padding(
+                                            start = innerPadding.calculateStartPadding(layoutDirection),
+                                            top = innerPadding.calculateTopPadding(),
+                                            end = innerPadding.calculateEndPadding(layoutDirection)
+                                        )
+                                ) {
+                                    BrandBanner(
+                                        onJoinChannel = { Utils.openUri(context, AppConfig.WA_CHANNEL_URL) },
+                                        onDonate = { showDonationDialog = true }
                                     )
-                                )
+
+                                    if (groups.size > 1) {
+                                        SectionHeader(stringResource(R.string.config_section_pick))
+                                        GroupTabBar(
+                                            groups = groups,
+                                            selectedTabIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex),
+                                            mainViewModel = mainViewModel,
+                                            onTabClick = { targetIndex ->
+                                                scope.launch {
+                                                    pagerState.navigateToPageOptimized(
+                                                        targetPage = targetIndex,
+                                                        animateAdjacentPage = true
+                                                    )
+                                                }
+                                            }
+                                        )
+                                        SectionHeader(stringResource(R.string.config_section_list))
+                                    }
+
+                                    HorizontalPager(
+                                        state = pagerState,
+                                        modifier = Modifier.fillMaxSize(),
+                                        userScrollEnabled = true,
+                                        beyondViewportPageCount = 1,
+                                        key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
+                                    ) { page ->
+                                        val group = groups.getOrNull(page) ?: return@HorizontalPager
+
+                                        GroupPagerPage(
+                                            groupId = group.id,
+                                            mainViewModel = mainViewModel,
+                                            selectedGuid = selectedGuid,
+                                            locateTarget = uiState.locateTarget,
+                                            doubleColumnDisplay = doubleColumnDisplay,
+                                            searchQuery = searchQuery,
+                                            onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
+                                            onEditServer = { guid, profile -> onAction(MainAction.EditServer(guid, profile)) },
+                                            onShareServer = { guid, profile ->
+                                                shareTarget = Triple(guid, profile, false)
+                                            },
+                                            onMoreServer = { guid, profile ->
+                                                shareTarget = Triple(guid, profile, true)
+                                            },
+                                            onRemoveServer = removeServer,
+                                            contentPadding = PaddingValues(
+                                                start = 0.dp,
+                                                top = 0.dp,
+                                                end = 0.dp,
+                                                bottom = bottomBarHeight + 8.dp
+                                            )
+                                        )
+                                    }
+                                }
+                            } else {
+                                // Empty state: the transparent brand art with a hint that configs
+                                // are filled automatically by the admin.
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(top = innerPadding.calculateTopPadding())
+                                        .padding(bottom = bottomBarHeight + 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Image(
+                                        painter = painterResource(R.drawable.brand_logo),
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .size(150.dp)
+                                            .alpha(0.65f)
+                                    )
+                                    Spacer(Modifier.height(16.dp))
+                                    Text(
+                                        text = stringResource(R.string.brand_empty_config_hint),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
-                        }
-                    } else {
-                        // Empty state: the transparent brand art with a hint that configs
-                        // are filled automatically by the admin.
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = innerPadding.calculateTopPadding())
-                                .padding(bottom = bottomBarHeight + 8.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.brand_logo),
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .size(150.dp)
-                                    .alpha(0.65f)
-                            )
-                            Spacer(Modifier.height(16.dp))
-                            Text(
-                                text = stringResource(R.string.brand_empty_config_hint),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
                         }
                     }
-                    MainBottomBar(
-                        displayText = displayText,
-                        isRunning = isRunning,
-                        isDarkTheme = isDarkTheme,
-                        onAction = onAction,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .onSizeChanged { bottomBarHeightPx = it.height }
-                    )
+                    if (selectedTab == 0) {
+                        MainBottomBar(
+                            displayText = displayText,
+                            isRunning = isRunning,
+                            isDarkTheme = isDarkTheme,
+                            onAction = onAction,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .onSizeChanged { bottomBarHeightPx = it.height }
+                        )
+                    }
                 }
             }
         }
     }
 
+}
+
+/** Bottom navigation model: Home, Stats, Riwayat, Pengaturan. */
+private data class BottomNavItem(val iconRes: Int, val labelRes: Int, val settings: Boolean = false)
+
+private fun bottomNavItems(): List<BottomNavItem> = listOf(
+    BottomNavItem(R.drawable.ic_home_24dp, R.string.title_home),
+    BottomNavItem(R.drawable.ic_chart_24dp, R.string.title_stats),
+    BottomNavItem(R.drawable.ic_history_24dp, R.string.title_history),
+    BottomNavItem(R.drawable.ic_settings_24dp, R.string.title_settings, settings = true),
+)
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+    )
 }
 
 @Composable

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">v2rayNG</string>
+    <string name="app_name" translatable="false">BaseTunnel</string>
     <string name="app_widget_name">آلشت</string>
     <string name="app_tile_name">آلشت</string>
     <string name="app_tile_first_use">سی کرت ٱولی و کار بوردن ای ویژیی، ٱول ز من برنومه ی سرور ازاف کۊنین</string>
@@ -605,4 +605,26 @@
     <string name="action_more">قلوه</string>
     <string name="action_clear">روفتن</string>
     <string name="connection_connected_tv">منپیز هڌ</string>
+
+    <!-- BaseTunnel bottom navigation, Stats and Riwayat -->
+    <string name="title_home">خانه</string>
+    <string name="title_stats">آمار</string>
+    <string name="title_history">تاریخچه</string>
+    <string name="config_section_pick">نوع کانفیگ ه انتخاب کن</string>
+    <string name="config_section_list">لیست کانفیگا</string>
+    <string name="config_status_active">فعال</string>
+    <string name="config_status_timeout">وقت سر هلح</string>
+    <string name="stats_connected">وصل ح</string>
+    <string name="stats_disconnected">وصل نئ</string>
+    <string name="stats_session">نشست فعال</string>
+    <string name="stats_upload">بارگری</string>
+    <string name="stats_download">گیرفت</string>
+    <string name="history_empty">تاریخچه اتصال هۊج نئ</string>
+    <string name="history_clear">تاریخچه پاک کن</string>
+    <string name="history_started">وصل ح</string>
+    <string name="history_stopped">قطع ح</string>
+
+    <!-- Connect bar -->
+    <string name="connect_button">وصل</string>
+    <string name="disconnect_button">قطع</string>
 </resources>

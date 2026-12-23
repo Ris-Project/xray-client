@@ -4,20 +4,12 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:rotation="45">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M51,22 h6 a7,7 0 0 1 7,7 v50 a7,7 0 0 1 -7,7 h-6 a7,7 0 0 1 -7,-7 v-50 a7,7 0 0 1 7,-7 z" />
-    </group>
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:rotation="-45">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M51,22 h6 a7,7 0 0 1 7,7 v50 a7,7 0 0 1 -7,7 h-6 a7,7 0 0 1 -7,-7 v-50 a7,7 0 0 1 7,-7 z" />
-    </group>
+    <!-- BaseTunnel brand glyph: bold B + lightning bolt, for themed launcher masks. -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M36,32 h25 a10.5,10.5 0 0 1 0,21 h1 a11,11 0 0 1 0,21 h-26 z M43,38 h15 a3.5,3.5 0 0 1 0,7 h-15 z M43,60 h16 a3.5,3.5 0 0 1 0,7 h-16 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M62,26 L76,26 L68,46 L78,46 L60,82 L66,56 L56,56 Z" />
 </vector>

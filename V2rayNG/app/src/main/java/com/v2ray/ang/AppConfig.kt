@@ -149,10 +149,13 @@ object AppConfig {
 
     /**
      * Admin-managed automatic config sources (edit the files in the configs folder of the repo).
-     * Two methods are shown to users, both managed by Admin RiswanTSM (users cannot add
-     * configs of their own):
-     * - "Config Gratis V2Ray" <- configs/gratisv2ray.txt (vless://, vmess://, trojan://, ...)
-     * - "Config Gratis SSH"   <- configs/gratisssh.txt (ssh://user:pass@host:port#Name)
+     * Two methods are shown to users as tabs, both managed by Admin RiswanTSM (users cannot
+     * add configs of their own):
+     * - "V2Ray" <- configs/gratisv2ray.txt (vless://, vmess://, trojan://, ...)
+     * - "SSH"   <- configs/gratisssh.txt (host:port@user:pass accounts)
+     * SSH tunnel assets come from two extra admin files, cached by AdminSshAssetsManager:
+     * - configs/gratisproxy.txt (bug/proxy list, one host:port per line)
+     * - configs/gratispayload.txt (payload line, first non-comment line wins)
      * The legacy "Config Premium" method is fully retired (configs/premium.txt has been
      * deleted from the repo — there is no premium tier); its ID is kept only so old
      * installs can be cleaned up on start. gratis.txt was renamed to gratisv2ray.txt so
@@ -160,12 +163,27 @@ object AppConfig {
      */
     const val PREMIUM_CONFIG_SUB_ID = "premium-config-v2rayriswantsm"
     const val ADMIN_CONFIG_SUB_ID = "admin-config-v2rayriswantsm"
-    const val ADMIN_CONFIG_SUB_REMARKS = "Config Gratis V2Ray"
+    const val ADMIN_CONFIG_SUB_REMARKS = "V2Ray"
     const val ADMIN_CONFIG_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/gratisv2ray.txt"
     const val ADMIN_SSH_CONFIG_SUB_ID = "admin-ssh-config-v2rayriswantsm"
-    const val ADMIN_SSH_CONFIG_SUB_REMARKS = "Config Gratis SSH"
+    const val ADMIN_SSH_CONFIG_SUB_REMARKS = "SSH"
     const val ADMIN_SSH_CONFIG_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/gratisssh.txt"
+    const val ADMIN_SSH_PROXY_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/gratisproxy.txt"
+    const val ADMIN_SSH_PAYLOAD_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/gratispayload.txt"
     const val ADMIN_SUB_FORCE_UPDATE_THROTTLE_MS = 10 * 60 * 1000L
+
+    /** Cached SSH payload/proxy assets (fetched by the UI process, read by the daemon). */
+    const val CACHE_SSH_PROXY_TEXT = "cache_ssh_proxy_text"
+    const val CACHE_SSH_PAYLOAD_TEXT = "cache_ssh_payload_text"
+    const val CACHE_SSH_ASSETS_UPDATED = "cache_ssh_assets_updated"
+
+    /** Live session stats + connection history for the Stats and Riwayat tabs (daemon writes). */
+    const val CACHE_STAT_SPEED_UP = "cache_stat_speed_up"
+    const val CACHE_STAT_SPEED_DOWN = "cache_stat_speed_down"
+    const val CACHE_STAT_SESSION_UP = "cache_stat_session_up"
+    const val CACHE_STAT_SESSION_DOWN = "cache_stat_session_down"
+    const val CACHE_STAT_SESSION_START = "cache_stat_session_start"
+    const val CACHE_CONNECTION_HISTORY = "cache_connection_history"
 
     const val DELAY_TEST_URL = "https://www.gstatic.com/generate_204"
     const val DELAY_TEST_URL2 = "https://www.google.com/generate_204"

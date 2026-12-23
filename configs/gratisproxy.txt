@@ -1,0 +1,20 @@
+# Config Gratis SSH - Proxy / Bug (Admin RiswanTSM)
+# ------------------------------------------------------------------
+# Daftar proxy/bug yang dipakai akun SSH (mode payload). Satu entri per baris:
+#   IP:PORT    atau    DOMAIN:PORT
+#
+# Contoh:
+#   104.17.3.81:80
+#   104.17.3.81:443
+#   live.iflix.com:80
+#   live.iflix.com:443
+#
+# Catatan:
+# - Aplikasi memilih satu proxy secara acak setiap kali konek (untuk sebar beban).
+# - Kosongkan file (komentar saja) untuk konek langsung ke server SSH (tanpa proxy).
+# - Baris yang diawali tanda '#' adalah komentar dan diabaikan aplikasi.
+# ------------------------------------------------------------------
+104.17.3.81:80
+104.17.3.81:443
+live.iflix.com:80
+live.iflix.com:443

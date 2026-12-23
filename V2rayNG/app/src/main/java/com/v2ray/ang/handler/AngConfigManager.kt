@@ -162,6 +162,12 @@ object AngConfigManager {
         try {
             val config = MmkvManager.decodeServerConfig(guid) ?: return ""
 
+            // SSH profiles share as a tunnel-app account line (host:port@user:pass#Name)
+            // which has no scheme prefix of its own.
+            if (config.configType == EConfigType.SSH) {
+                return SshFmt.toUri(config)
+            }
+
             return config.configType.protocolScheme + when (config.configType) {
                 EConfigType.VMESS -> VmessFmt.toUri(config)
                 EConfigType.SHADOWSOCKS -> ShadowsocksFmt.toUri(config)

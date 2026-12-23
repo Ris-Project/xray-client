@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">V2RayRiswanTSM</string>
+    <string name="app_name" translatable="false">BaseTunnel</string>
     <string name="app_widget_name">Alternar</string>
     <string name="app_tile_name">Alternar</string>
     <string name="app_tile_first_use">Adicione um perfil na aplicação antes de usar esta funcionalidade.</string>
@@ -604,4 +604,26 @@
     <string name="action_back">Voltar</string>
     <string name="action_more">Mais</string>
     <string name="action_clear">Limpar</string>
+
+    <!-- BaseTunnel bottom navigation, Stats and Riwayat -->
+    <string name="title_home">Início</string>
+    <string name="title_stats">Estatísticas</string>
+    <string name="title_history">Histórico</string>
+    <string name="config_section_pick">Escolher o tipo de config</string>
+    <string name="config_section_list">Lista de configs</string>
+    <string name="config_status_active">Ativo</string>
+    <string name="config_status_timeout">Tempo esgotado</string>
+    <string name="stats_connected">Ligado</string>
+    <string name="stats_disconnected">Não ligado</string>
+    <string name="stats_session">Sessão atual</string>
+    <string name="stats_upload">Envio</string>
+    <string name="stats_download">Receção</string>
+    <string name="history_empty">Ainda sem histórico</string>
+    <string name="history_clear">Limpar histórico</string>
+    <string name="history_started">Ligado</string>
+    <string name="history_stopped">Desligado</string>
+
+    <!-- Connect bar -->
+    <string name="connect_button">Ligar</string>
+    <string name="disconnect_button">Desligar</string>
 </resources>

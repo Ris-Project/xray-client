@@ -5,15 +5,19 @@ import com.jcraft.jsch.Session
 import com.jcraft.jsch.SocketFactory
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.handler.AdminSshAssetsManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.LogUtil
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.io.SequenceInputStream
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.Socket
 import java.util.Hashtable
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -29,6 +33,13 @@ import okhttp3.Request
  * server with JSch and serves the same local SOCKS5 port the Xray core would serve,
  * using [SshSocksServer] as the bridge. The VPN tun (hev), proxy-only mode and root
  * routing are unchanged - they only ever talk to the local SOCKS port.
+ *
+ * Payload mode (Indonesian tunnel-app style, admin files gratisproxy.txt and
+ * gratispayload.txt): the SSH handshake can run through a bug/proxy edge. The socket
+ * factory connects to the proxy, injects the raw HTTP payload (with [crlf]/[host]
+ * placeholders resolved) and consumes the HTTP response (e.g. "101 Switching
+ * Protocols") before the SSH handshake starts; SSH bytes that slipped in early are
+ * pushed back in front of the stream.
  *
  * Runs in the daemon process only. Lifecycle is driven from [CoreServiceManager],
  * so the daemon stays the single authority for "is the tunnel running".
@@ -58,9 +69,6 @@ object SshTunnelManager {
 
     @Volatile
     private var boundPort = 0
-
-    private var lastReportedUplink = 0L
-    private var lastReportedDownlink = 0L
 
     fun isSshMode(): Boolean = sshMode
 
@@ -144,18 +152,13 @@ object SshTunnelManager {
     }
 
     /**
-     * Delta of tunneled bytes since the previous call, following the Xray core's
-     * reset-on-query stats semantics consumed by the speed notification.
+     * Monotonic tunneled byte totals. The 1s stats ticker in [CoreServiceManager] is the
+     * single consumer that derives deltas, so the notification and the Stats tab share
+     * one source of truth instead of resetting each other's counters.
      */
-    fun consumeTrafficDelta(): Pair<Long, Long> {
-        val up = uplinkCounter.get()
-        val down = downlinkCounter.get()
-        val deltaUp = if (up >= lastReportedUplink) up - lastReportedUplink else up
-        val deltaDown = if (down >= lastReportedDownlink) down - lastReportedDownlink else down
-        lastReportedUplink = up
-        lastReportedDownlink = down
-        return deltaUp to deltaDown
-    }
+    fun getTotalUplink(): Long = uplinkCounter.get()
+
+    fun getTotalDownlink(): Long = downlinkCounter.get()
 
     /**
      * Measures the HTTP delay of [url] through the tunnel's own SOCKS port, mirroring
@@ -234,6 +237,10 @@ object SshTunnelManager {
         val user = profile.username.orEmpty().ifEmpty { SSH_DEFAULT_USER }
         val password = profile.password.orEmpty()
 
+        // Payload mode assets come from the admin files (cached on app start by the UI).
+        val proxy = AdminSshAssetsManager.getProxy()
+        val rawPayload = AdminSshAssetsManager.getPayload()
+
         val jsch = JSch()
         val session = jsch.getSession(user, host, port)
         session.setPassword(password)
@@ -243,10 +250,109 @@ object SshTunnelManager {
         config["StrictHostKeyChecking"] = "no"
         config["PreferredAuthentications"] = "password,keyboard-interactive"
         session.setConfig(config)
-        session.setSocketFactory(ProtectingSocketFactory(::protectSocket))
+        session.setSocketFactory(
+            TunnelingSocketFactory(
+                sshHost = host,
+                sshPort = port,
+                sshUser = user,
+                sshPass = password,
+                proxy = proxy,
+                rawPayload = rawPayload,
+                protect = ::protectSocket,
+            )
+        )
         session.setServerAliveInterval(KEEPALIVE_INTERVAL_MS)
         session.setServerAliveCountMax(KEEPALIVE_COUNT_MAX)
         return session
+    }
+
+    /**
+     * JSch socket factory that realizes the payload mode: connects through the bug/proxy
+     * when one is configured, injects the raw payload, consumes the HTTP handshake
+     * response, and protects every socket from the VPN/root routing.
+     */
+    private class TunnelingSocketFactory(
+        private val sshHost: String,
+        private val sshPort: Int,
+        private val sshUser: String,
+        private val sshPass: String,
+        private val proxy: AdminSshAssetsManager.SshProxy?,
+        private val rawPayload: String?,
+        private val protect: (Socket) -> Boolean,
+    ) : SocketFactory {
+        /** SSH bytes read while consuming the HTTP response, replayed to JSch first. */
+        private val pushback = ConcurrentHashMap<Socket, ByteArray>()
+
+        override fun createSocket(host: String, port: Int): Socket {
+            val socket = Socket()
+            protect(socket)
+            // Payload mode routes through the bug/proxy edge instead of the SSH host.
+            val target = if (proxy != null) {
+                InetSocketAddress(proxy.host, proxy.port)
+            } else {
+                InetSocketAddress(host, port)
+            }
+            socket.connect(target, SOCKET_CONNECT_TIMEOUT_MS)
+            injectPayload(socket)
+            return socket
+        }
+
+        /** Sends the payload and swallows the HTTP response (up to the SSH banner start). */
+        private fun injectPayload(socket: Socket) {
+            val payload = rawPayload ?: return
+            try {
+                socket.getOutputStream().write(
+                    AdminSshAssetsManager.resolvePayload(
+                        raw = payload,
+                        host = sshHost,
+                        port = sshPort,
+                        user = sshUser,
+                        pass = sshPass,
+                        proxy = proxy,
+                    )
+                )
+                socket.getOutputStream().flush()
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "SshTunnelManager: payload send failed: ${e.message}")
+                return
+            }
+
+            // Read the HTTP response (e.g. "HTTP/1.1 101 Switching Protocols") before the
+            // SSH handshake; SSH bytes seen early are pushed back in front of the stream.
+            val captured = java.io.ByteArrayOutputStream()
+            val input = socket.getInputStream()
+            val buffer = ByteArray(PUSHBACK_READ_BUFFER)
+            val deadline = System.currentTimeMillis() + PAYLOAD_RESPONSE_TIMEOUT_MS
+            try {
+                while (System.currentTimeMillis() < deadline) {
+                    val soFar = captured.toString("ISO-8859-1")
+                    val headerEnd = soFar.indexOf("\r\n\r\n")
+                    if (headerEnd >= 0 && soFar.indexOf("SSH-", headerEnd) >= 0) break
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    captured.write(buffer, 0, n)
+                }
+            } catch (e: Exception) {
+                // A read timeout simply ends the response phase; the handshake continues.
+                LogUtil.d(AppConfig.TAG, "SshTunnelManager: payload response phase ended: ${e.message}")
+            }
+            val bytes = captured.toByteArray()
+            if (bytes.isNotEmpty()) {
+                LogUtil.i(AppConfig.TAG, "SshTunnelManager: consumed ${bytes.size} payload-response bytes")
+                pushback[socket] = bytes
+            }
+        }
+
+        override fun getInputStream(socket: Socket): InputStream {
+            val pre = pushback.remove(socket) ?: ByteArray(0)
+            return if (pre.isEmpty()) {
+                socket.getInputStream()
+            } else {
+                SequenceInputStream(ByteArrayInputStream(pre), socket.getInputStream())
+            }
+        }
+
+        override fun getOutputStream(socket: Socket): OutputStream = socket.getOutputStream()
     }
 
     /**
@@ -260,30 +366,14 @@ object SshTunnelManager {
         false
     }
 
-    /** JSch socket factory that protects every socket before the first packet is sent. */
-    private class ProtectingSocketFactory(
-        private val protect: (Socket) -> Boolean,
-    ) : SocketFactory {
-        override fun createSocket(host: String, port: Int): Socket {
-            val socket = Socket()
-            protect(socket)
-            socket.connect(InetSocketAddress(host, port), SOCKET_CONNECT_TIMEOUT_MS)
-            return socket
-        }
-
-        override fun getInputStream(socket: Socket): InputStream = socket.getInputStream()
-
-        override fun getOutputStream(socket: Socket): OutputStream = socket.getOutputStream()
-    }
-
     @Volatile
     private var firstConnectError: String? = null
 
     private var firstConnectLatch = CountDownLatch(0)
 
     private const val SSH_DEFAULT_USER = "root"
-    private const val FIRST_CONNECT_TIMEOUT_MS = 15_000L
-    private const val CONNECT_TIMEOUT_MS = 15_000
+    private const val FIRST_CONNECT_TIMEOUT_MS = 20_000L
+    private const val CONNECT_TIMEOUT_MS = 25_000
     private const val SOCKET_CONNECT_TIMEOUT_MS = 15_000
     private const val CONNECTION_POLL_MS = 1_000L
     private const val RECONNECT_DELAY_MS = 5_000L
@@ -291,4 +381,6 @@ object SshTunnelManager {
     private const val KEEPALIVE_INTERVAL_MS = 30_000
     private const val KEEPALIVE_COUNT_MAX = 3
     private const val MEASURE_TIMEOUT_S = 10L
+    private const val PUSHBACK_READ_BUFFER = 4096
+    private const val PAYLOAD_RESPONSE_TIMEOUT_MS = 10_000L
 }

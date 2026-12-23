@@ -515,4 +515,26 @@
     <string name="action_more">نور</string>
     <string name="action_clear">پاکول</string>
     <string name="connection_connected_tv">وصل دی</string>
+
+    <!-- BaseTunnel bottom navigation, Stats and Riwayat -->
+    <string name="title_home">کور</string>
+    <string name="title_stats">احصایې</string>
+    <string name="title_history">تاریخ</string>
+    <string name="config_section_pick">د کانفيګ ډول غوره کړئ</string>
+    <string name="config_section_list">د کانفيګونو لیست</string>
+    <string name="config_status_active">فعال</string>
+    <string name="config_status_timeout">وقت پای ته ورسېد</string>
+    <string name="stats_connected">نښلول شوی</string>
+    <string name="stats_disconnected">نښلول شوی نه دی</string>
+    <string name="stats_session">په اوسني کې ناسته</string>
+    <string name="stats_upload">پورته کول</string>
+    <string name="stats_download">ښکته کول</string>
+    <string name="history_empty">تر اوسه د نښلونې تاریخ نشته</string>
+    <string name="history_clear">تاریخ پاکول</string>
+    <string name="history_started">نښلول شوی</string>
+    <string name="history_stopped">قطع شو</string>
+
+    <!-- Connect bar -->
+    <string name="connect_button">نښلول</string>
+    <string name="disconnect_button">قطع کول</string>
 </resources>

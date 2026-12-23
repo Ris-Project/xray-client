@@ -6,6 +6,7 @@ import androidx.work.Configuration
 import androidx.work.WorkManager
 import com.v2ray.ang.AppConfig.ANG_PACKAGE
 import com.v2ray.ang.handler.AdminConfigManager
+import com.v2ray.ang.handler.AdminSshAssetsManager
 import com.v2ray.ang.handler.AppLocaleManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
@@ -48,6 +49,10 @@ class AngApplication : Application() {
 
         // Built-in admin subscription (single method: Config Gratis RiswanTSM)
         AdminConfigManager.ensureSubscriptions()
+
+        // Cache the SSH payload/proxy admin files early, so the daemon can start the
+        // SSH tunnel even when raw.githubusercontent.com is unreachable mid-session.
+        AdminSshAssetsManager.refreshIfStale()
 
         // Initialize theme state from MMKV
         ThemeManager.refresh()

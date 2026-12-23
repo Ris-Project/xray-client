@@ -115,9 +115,9 @@ internal fun buildServerRowUiModel(
         guid = server.guid,
         profile = profile,
         remarks = profile.remarks,
-        // The generated description contains the server address (e.g. s.blibli.***:443).
-        // That must never be displayed, so the line is intentionally left blank.
-        statistics = "",
+        // Protocol badge line (e.g. "vless · ws · tls", "ssh") shown under the name,
+        // like the BaseTunnel poster. The server address stays hidden (admin-managed).
+        statistics = serverProtocolDescription(profile),
         typeDescription = serverProtocolDescription(profile),
         testDelayMillis = server.testDelayMillis,
         subscriptionBadge = subscriptionRemarks.firstOrNull()?.toString().orEmpty(),
@@ -125,11 +125,11 @@ internal fun buildServerRowUiModel(
 }
 
 private fun serverProtocolDescription(profile: ProfileItem): String {
-    if (profile.configType.isComplexType()) return profile.configType.name
-    val parts = mutableListOf(profile.configType.name)
+    if (profile.configType.isComplexType()) return profile.configType.name.lowercase()
+    val parts = mutableListOf(profile.configType.name.lowercase())
     profile.network?.let { network ->
         if (network.isNotBlank() && !network.equals("tcp", ignoreCase = true)) {
-            parts.add(network)
+            parts.add(network.lowercase())
         }
     }
     profile.security?.let { security ->
@@ -138,12 +138,12 @@ private fun serverProtocolDescription(profile: ProfileItem): String {
                 if (profile.insecure == true && security.equals("tls", ignoreCase = true)) {
                     "$security insecure"
                 } else {
-                    security
+                    security.lowercase()
                 }
             )
         }
     }
-    return parts.joinToString(" / ")
+    return parts.joinToString(" · ")
 }
 
 @Composable
@@ -368,6 +368,35 @@ private fun ServerItemRow(
 }
 
 /**
+ * Status of the last delay test, as a signal icon plus the green "Aktif" /
+ * red "Timeout" chip from the BaseTunnel poster. Nothing is shown before a test ran.
+ */
+@Composable
+private fun ServerStatusChip(testDelayMillis: Long) {
+    if (testDelayMillis == 0L) return
+    val active = testDelayMillis > 0L
+    val chipColor = if (active) Color(0xFF22A45D) else colorPingRed
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            painter = painterResource(R.drawable.ic_signal_bars_24dp),
+            contentDescription = null,
+            tint = chipColor,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = stringResource(if (active) R.string.config_status_active else R.string.config_status_timeout),
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White,
+            modifier = Modifier
+                .clip(RoundedCornerShape(8.dp))
+                .background(chipColor)
+                .padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+    }
+}
+
+/**
  * Grid card version of a server entry, styled after the reference screenshot: a fully
  * transparent rounded card with a colored edge stripe on the left and a vertical more
  * (kebab) menu on the right. The selected card uses the accent stripe color.
@@ -418,6 +447,7 @@ private fun ServerItemGridCard(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(row.remarks, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                ServerStatusChip(row.testDelayMillis)
             }
             Spacer(modifier = Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -440,8 +470,7 @@ private fun ServerItemGridCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            // Protocol line (VLESS / ws / tls) hidden to keep the card compact;
-            // the delay result only appears once a test has produced a value.
+            // The delay result only appears once a test has produced a value.
             if (testResult.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
@@ -520,6 +549,7 @@ private fun ServerListItem(
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(row.remarks, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                ServerStatusChip(row.testDelayMillis)
                 // Configs are fully admin-managed: no delete, no edit, no share buttons here.
             }
             Spacer(modifier = Modifier.height(6.dp))
@@ -543,8 +573,7 @@ private fun ServerListItem(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            // Protocol line (VLESS / ws / tls) hidden to keep the card compact;
-            // the delay result only appears once a test has produced a value.
+            // The delay result only appears once a test has produced a value.
             if (testResult.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(

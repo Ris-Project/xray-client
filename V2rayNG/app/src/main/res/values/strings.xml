@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">V2RayRiswanTSM</string>
+    <string name="app_name" translatable="false">BaseTunnel</string>
     <string name="app_widget_name">Switch</string>
     <string name="app_tile_name">Switch</string>
     <string name="app_tile_first_use">Add a profile in the app before using this feature.</string>
@@ -14,7 +14,7 @@
     <string name="pull_down_to_refresh">Please pull down to refresh!</string>
 
     <!-- Notifications -->
-    <string name="notification_channel_service">v2rayNG service</string>
+    <string name="notification_channel_service">BaseTunnel service</string>
     <string name="notification_channel_subscription_updates">Subscription updates</string>
     <string name="notification_channel_connection_checks">Connection checks</string>
     <string name="notification_action_stop_v2ray">Stop</string>
@@ -324,16 +324,34 @@
     <string name="title_pref_promotion" translatable="false">Gabung Channel WhatsApp</string>
 
     <!-- Brand (RiswanTSM) -->
-    <string name="brand_tagline" translatable="false">Config otomatis dari admin</string>
+    <string name="brand_tagline" translatable="false">Connect • Secure • Fast</string>
     <string name="brand_join_wa_channel" translatable="false">Gabung Channel WA</string>
     <string name="brand_developer" translatable="false">Developer RiswanTSM</string>
     <string name="brand_developer_wa" translatable="false">WA 085888801241</string>
-    <string name="brand_wa_channel_label" translatable="false">Gabung Channel WhatsApp V2RayRiswanTSM</string>
-    <string name="brand_empty_config_hint" translatable="false">Menunggu config dari admin…\nConfig akan terisi otomatis (Config Gratis RiswanTSM)</string>
+    <string name="brand_wa_channel_label" translatable="false">Gabung Channel WhatsApp BaseTunnel</string>
+    <string name="brand_empty_config_hint" translatable="false">Menunggu config dari admin…\nConfig akan terisi otomatis (BaseTunnel)</string>
     <string name="brand_donate_button" translatable="false">Donasi</string>
     <string name="donation_dialog_title" translatable="false">Donasi Server</string>
-    <string name="donation_dialog_message" translatable="false">Scan QRIS di bawah untuk mendukung biaya server gratis V2RayRiswanTSM. Terima kasih atas dukungannya.</string>
+    <string name="donation_dialog_message" translatable="false">Scan QRIS di bawah untuk mendukung biaya server gratis BaseTunnel. Terima kasih atas dukungannya.</string>
     <string name="donation_dialog_close" translatable="false">Tutup</string>
+
+    <!-- Bottom navigation + Stats/Riwayat -->
+    <string name="title_home">Home</string>
+    <string name="title_stats">Stats</string>
+    <string name="title_history">Riwayat</string>
+    <string name="config_section_pick">Pilih Jenis Config</string>
+    <string name="config_section_list">Daftar Config</string>
+    <string name="config_status_active">Aktif</string>
+    <string name="config_status_timeout">Timeout</string>
+    <string name="stats_connected">Terhubung</string>
+    <string name="stats_disconnected">Belum Terhubung</string>
+    <string name="stats_session">Sesi Saat Ini</string>
+    <string name="stats_upload">Unggah</string>
+    <string name="stats_download">Unduh</string>
+    <string name="history_empty">Belum ada riwayat koneksi</string>
+    <string name="history_clear">Bersihkan Riwayat</string>
+    <string name="history_started">Terhubung</string>
+    <string name="history_stopped">Terputus</string>
 
     <string name="title_pref_auto_update_subscription">Automatically update subscriptions</string>
     <string name="summary_pref_auto_update_subscription">Update your subscriptions automatically at set intervals in the background. Depending on the device, this feature may not always work</string>
@@ -487,7 +505,7 @@
     <string name="update_later_button" translatable="false">Nanti</string>
     <string name="update_downloading" translatable="false">Mengunduh update…</string>
     <string name="update_download_failed" translatable="false">Gagal mengunduh update, coba lagi</string>
-    <string name="update_need_install_permission" translatable="false">Izinkan “Instal aplikasi tidak dikenal” untuk V2RayRiswanTSM, lalu tekan Update lagi</string>
+    <string name="update_need_install_permission" translatable="false">Izinkan “Instal aplikasi tidak dikenal” untuk BaseTunnel, lalu tekan Update lagi</string>
 
     <string name="title_policy_group_type">Policy group type</string>
     <string name="title_policy_group_subscription_id">From subscription group</string>
@@ -627,4 +645,8 @@
     <string name="action_more">More</string>
     <string name="action_clear">Clear</string>
     <string name="connection_connected_tv">Connected</string>
+
+    <!-- Connect bar -->
+    <string name="connect_button">Connect</string>
+    <string name="disconnect_button">Disconnect</string>
 </resources>

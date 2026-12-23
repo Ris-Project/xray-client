@@ -1,0 +1,24 @@
+# Config Gratis SSH - Payload (Admin RiswanTSM)
+# ------------------------------------------------------------------
+# Payload untuk akun SSH (mode payload). Baris PERTAMA yang bukan komentar
+# dipakai sebagai payload saat konek (dipilih dari atas ke bawah).
+#
+# Contoh (ganti BUG.COM dengan bug yang aktif):
+#   GET wss://BUG.COM/ HTTP/1.1[crlf]Host: sgg1.seni-sanggar.my.id[crlf]Upgrade: websocket[crlf][crlf]
+#
+# Placeholder yang didukung (diganti otomatis oleh aplikasi):
+#   [host]      = host akun SSH (mis. sgg1.seni-sanggar.my.id)
+#   [port]      = port akun SSH (mis. 80)
+#   [user]      = username akun SSH
+#   [pass]      = password akun SSH
+#   [proxy]     = host proxy yang aktif (mis. 104.17.3.81)
+#   [proxyport] = port proxy yang aktif (mis. 80)
+#   [ua]        = user-agent Chrome Android
+#   [crlf]      = \r\n   |   [cr] = \r   |   [lf] = \n
+#
+# Tips: pakai [host] supaya satu payload dipakai untuk semua akun SSH, contoh:
+#   GET wss://BUG.COM/ HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf]
+#
+# Baris yang diawali tanda '#' adalah komentar dan diabaikan aplikasi.
+# ------------------------------------------------------------------
+GET wss://BUG.COM/ HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf]

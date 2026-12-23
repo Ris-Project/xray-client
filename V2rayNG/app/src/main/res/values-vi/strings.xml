@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">v2rayNG</string>
+    <string name="app_name" translatable="false">BaseTunnel</string>
     <string name="app_widget_name">Kết nối ngay</string>
     <string name="app_tile_name">Kết nối ngay</string>
     <string name="app_tile_first_use">Vui lòng thêm một cấu hình vào v2rayNG để sử dụng!</string>
@@ -27,7 +27,7 @@
     <string name="toast_services_failure">Không thể khởi động v2rayNG, kiểm tra lại cấu hình!</string>
 
     <!--ServerActivity-->
-    <string name="title_server">v2rayNG</string>
+    <string name="title_server">BaseTunnel</string>
     <string name="menu_item_add_config">Thêm cấu hình</string>
     <string name="menu_item_save_config">Lưu cấu hình</string>
     <string name="menu_item_edit_config">Chỉnh sửa cấu hình</string>
@@ -603,4 +603,26 @@
     <string name="action_more">Thêm</string>
     <string name="action_clear">Xoá</string>
     <string name="connection_connected_tv">Đã kết nối</string>
+
+    <!-- BaseTunnel bottom navigation, Stats and Riwayat -->
+    <string name="title_home">Trang chủ</string>
+    <string name="title_stats">Thống kê</string>
+    <string name="title_history">Lịch sử</string>
+    <string name="config_section_pick">Chọn loại config</string>
+    <string name="config_section_list">Danh sách config</string>
+    <string name="config_status_active">Hoạt động</string>
+    <string name="config_status_timeout">Hết giờ</string>
+    <string name="stats_connected">Đã kết nối</string>
+    <string name="stats_disconnected">Chưa kết nối</string>
+    <string name="stats_session">Phiên hiện tại</string>
+    <string name="stats_upload">Tải lên</string>
+    <string name="stats_download">Tải xuống</string>
+    <string name="history_empty">Chưa có lịch sử kết nối</string>
+    <string name="history_clear">Xóa lịch sử</string>
+    <string name="history_started">Đã kết nối</string>
+    <string name="history_stopped">Đã ngắt kết nối</string>
+
+    <!-- Connect bar -->
+    <string name="connect_button">Kết nối</string>
+    <string name="disconnect_button">Ngắt kết nối</string>
 </resources>

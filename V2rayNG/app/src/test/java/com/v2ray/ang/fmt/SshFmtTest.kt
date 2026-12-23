@@ -52,6 +52,64 @@ class SshFmtTest {
         mockBase64.close()
     }
 
+    // ── tunnel-app account format (host:port@user:pass) ─────────────────────────
+
+    @Test
+    fun parseAccountWithPort() {
+        val profile = SshFmt.parse("sgg1.seni-sanggar.my.id:80@cutee:123")
+
+        assertNotNull(profile)
+        profile!!
+        assertEquals(EConfigType.SSH, profile.configType)
+        assertEquals("sgg1.seni-sanggar.my.id", profile.server)
+        assertEquals("80", profile.serverPort)
+        assertEquals("cutee", profile.username)
+        assertEquals("123", profile.password)
+        assertEquals("none", profile.remarks)
+    }
+
+    @Test
+    fun parseAccountWithPort443AndRemark() {
+        val profile = SshFmt.parse("sgg1.seni-sanggar.my.id:443@cutee:123#SSH SG 01")
+
+        assertNotNull(profile)
+        profile!!
+        assertEquals("sgg1.seni-sanggar.my.id", profile.server)
+        assertEquals("443", profile.serverPort)
+        assertEquals("cutee", profile.username)
+        assertEquals("123", profile.password)
+        assertEquals("SSH SG 01", profile.remarks)
+    }
+
+    @Test
+    fun parseAccountWithoutPortDefaultsTo22() {
+        val profile = SshFmt.parse("ssh.example.com@riswan:rahasia")
+
+        assertNotNull(profile)
+        profile!!
+        assertEquals("ssh.example.com", profile.server)
+        assertEquals("22", profile.serverPort)
+        assertEquals("riswan", profile.username)
+        assertEquals("rahasia", profile.password)
+    }
+
+    @Test
+    fun parseAccountWithoutPasswordFails() {
+        assertNull(SshFmt.parse("ssh.example.com:22@cutee"))
+    }
+
+    @Test
+    fun parseAccountWithoutUserFails() {
+        assertNull(SshFmt.parse("ssh.example.com:22@:123"))
+    }
+
+    @Test
+    fun parseAccountWithoutAtFails() {
+        assertNull(SshFmt.parse("ssh.example.com:22:cutee:123"))
+    }
+
+    // ── URI format (ssh://...) ───────────────────────────────────────────────────
+
     @Test
     fun parseValidSshWithCredentials() {
         val uri = "ssh://user:pass@1.2.3.4:22#MySSH"
@@ -82,8 +140,7 @@ class SshFmtTest {
     }
 
     @Test
-    fun parseValidSshWithoutPortFails() {
-        // The subscription format always carries an explicit port; a missing one is invalid.
+    fun parseUriWithoutPortFails() {
         val uri = "ssh://1.2.3.4#NoPort"
         val profile = SshFmt.parse(uri)
 
@@ -91,11 +148,35 @@ class SshFmtTest {
     }
 
     @Test
-    fun parseInvalidPortReturnsNull() {
+    fun parseUriInvalidPortReturnsNull() {
         val uri = "ssh://user:pass@ssh.example.com:0#Bad"
         val profile = SshFmt.parse(uri)
 
         assertNull(profile)
+    }
+
+    // ── round trip ───────────────────────────────────────────────────────────────
+
+    @Test
+    fun sshAccountRoundTrip() {
+        val original = ProfileItem.create(EConfigType.SSH).apply {
+            server = "ssh.example.com"
+            serverPort = "22"
+            username = "riswan"
+            password = "secretpassword"
+            remarks = "SSH RoundTrip"
+        }
+
+        val exportedLine = SshFmt.toUri(original)
+        val reparsed = SshFmt.parse(exportedLine)
+
+        assertNotNull(reparsed)
+        reparsed!!
+        assertEquals(original.server, reparsed.server)
+        assertEquals(original.serverPort, reparsed.serverPort)
+        assertEquals(original.username, reparsed.username)
+        assertEquals(original.password, reparsed.password)
+        assertEquals(original.remarks, reparsed.remarks)
     }
 
     @Test
@@ -108,7 +189,7 @@ class SshFmtTest {
             remarks = "SSH RoundTrip"
         }
 
-        val exportedUri = AppConfig.SSH + SshFmt.toUri(original)
+        val exportedUri = "ssh://${original.username}:${original.password}@${original.server}:${original.serverPort}#${original.remarks}"
         val reparsed = SshFmt.parse(exportedUri)
 
         assertNotNull(reparsed)
