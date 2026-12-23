@@ -318,6 +318,17 @@ fun MainScreen(
                         Row(modifier = Modifier.fillMaxWidth().height(60.dp)) {
                             bottomNavItems().forEachIndexed { index, item ->
                                 val selected = selectedTab == index
+                                // Thin vertical separator between the nav items,
+                                // like the mockup's floating bar.
+                                if (index > 0) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxHeight()
+                                            .padding(vertical = 14.dp)
+                                            .width(1.dp)
+                                            .background(Color(0x2EFFFFFF))
+                                    )
+                                }
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
@@ -656,16 +667,16 @@ private fun HomeHeaderCard(
             // Rounded-square logo tile with a bright glowing border, like the mockup.
             Box(
                 modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .size(76.dp)
+                    .clip(RoundedCornerShape(20.dp))
                     .background(Color(0xFF0A1B4D).copy(alpha = 0.85f))
-                    .border(2.dp, Color(0xFF2F9BF0), RoundedCornerShape(16.dp)),
+                    .border(2.dp, Color(0xFF2F9BF0), RoundedCornerShape(20.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
                     painter = painterResource(R.drawable.brand_logo_mono),
                     contentDescription = null,
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(64.dp)
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -839,7 +850,7 @@ private fun ConnectionStatusCard(
                 painter = painterResource(R.drawable.brand_globe),
                 contentDescription = null,
                 modifier = Modifier
-                    .size(108.dp)
+                    .size(136.dp)
                     .alpha(if (isRunning) 1f else 0.55f)
             )
         }
@@ -857,10 +868,10 @@ private fun ConnectionStatusCard(
                 contentAlignment = Alignment.Center
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    // The poster shows the lightning glyph on the toggle in both
+                    // states, so keep it for Connect and Disconnect alike.
                     Icon(
-                        painter = painterResource(
-                            if (isRunning) R.drawable.ic_stop_24dp else R.drawable.ic_flash_on_24dp
-                        ),
+                        painter = painterResource(R.drawable.ic_flash_on_24dp),
                         contentDescription = null,
                         tint = Color.White,
                         modifier = Modifier.size(18.dp)

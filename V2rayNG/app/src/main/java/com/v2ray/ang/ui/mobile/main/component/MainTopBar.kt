@@ -74,7 +74,7 @@ fun MainTopBar(
                 Text(
                     text = "Base",
                     style = TextStyle(
-                        fontSize = 22.sp,
+                        fontSize = 26.sp,
                         fontWeight = FontWeight.ExtraBold,
                         fontStyle = FontStyle.Italic
                     ),
@@ -83,7 +83,7 @@ fun MainTopBar(
                 Text(
                     text = "Tunnel",
                     style = TextStyle(
-                        fontSize = 22.sp,
+                        fontSize = 26.sp,
                         fontWeight = FontWeight.ExtraBold,
                         fontStyle = FontStyle.Italic
                     ),
