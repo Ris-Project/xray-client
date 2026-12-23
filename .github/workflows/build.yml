@@ -116,7 +116,7 @@ jobs:
           ls -la apks/
 
       - name: Upload APK artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: BaseTunnel-apks
           path: apks/*.apk
