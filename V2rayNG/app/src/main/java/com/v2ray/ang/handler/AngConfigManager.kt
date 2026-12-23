@@ -443,8 +443,24 @@ object AngConfigManager {
                 return null
             }
 
-            val config = configFmtParsers.firstNotNullOfOrNull { (scheme, parser) ->
+            var config = configFmtParsers.firstNotNullOfOrNull { (scheme, parser) ->
                 if (str.startsWith(scheme)) parser(str) else null
+            }
+
+            // Bare SSH account lines ("host:port@user:pass#Name | payload | proxy") carry no
+            // scheme prefix; the admin gratisssh.txt format is built on them. Comments and
+            // anything URL-like never fall through here, and SshFmt.parse returns null for
+            // strings that are not valid SSH accounts.
+            if (config == null) {
+                val trimmed = str.trim()
+                if (!trimmed.startsWith("#") && !trimmed.contains("://")) {
+                    config = try {
+                        SshFmt.parse(trimmed)
+                    } catch (e: Exception) {
+                        LogUtil.e(AppConfig.TAG, "Failed to parse bare SSH account line", e)
+                        null
+                    }
+                }
             }
 
             if (config == null) {
@@ -565,6 +581,7 @@ object AngConfigManager {
                     ""
                 }
             }
+            var usedBundledText = false
             if (configText.isEmpty()) {
                 // Network unreachable (common right after installing, before the tunnel ever
                 // ran): fall back to the admin config bundled in this APK, so the built-in
@@ -575,10 +592,23 @@ object AngConfigManager {
                     return SubscriptionUpdateResult(failureCount = 1)
                 }
                 configText = bundled
+                usedBundledText = true
                 LogUtil.i(AppConfig.TAG, "Update subscription: network failed, using bundled admin config for ${it.subscription.remarks}")
             }
 
-            val count = parseConfigViaSub(configText, it.guid, false)
+            var count = parseConfigViaSub(configText, it.guid, false)
+
+            // A reachable-but-broken network (captive portal, ISP block page, hijacked DNS)
+            // still returns text that parses to zero configs. For the built-in admin
+            // subscriptions fall back to the copy bundled in this APK, so a broken fetch can
+            // never freeze a stale list on the device.
+            if (count <= 0 && !usedBundledText) {
+                val bundled = AdminBundledAssets.subscriptionText(it.guid)
+                if (!bundled.isNullOrBlank() && bundled != configText) {
+                    LogUtil.i(AppConfig.TAG, "Update subscription: network text parsed 0 configs, using bundled admin config for ${it.subscription.remarks}")
+                    count = parseConfigViaSub(bundled, it.guid, false)
+                }
+            }
             if (count > 0) {
                 it.subscription.lastUpdated = System.currentTimeMillis()
                 // Replaced on every successful update so the box disappears if the panel stops sending the headers.

@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.activity.viewModels
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +27,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -35,6 +39,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.ui.TranslatorsActivity
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.ArtBackdropTheme
 import com.v2ray.ang.ui.mobile.compose.DonationQrisDialog
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
@@ -72,68 +77,76 @@ fun AboutScreen(
     var showOssDialog by rememberSaveable { mutableStateOf(false) }
     var showDonationDialog by rememberSaveable { mutableStateOf(false) }
 
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        topBar = {
-            AppTopBar(
-                title = stringResource(R.string.title_about),
-                onBackClick = onBackClick
+    // Same look as the main screen: the fixed dark palette with white text on top of
+    // the brand artwork, whatever the system theme or Material You colors are.
+    ArtBackdropTheme {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(R.drawable.brand_background),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
             )
-        }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-        ) {
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_source_code_24dp),
-                title = stringResource(R.string.title_source_code),
-                onClick = { viewModel.openSourceCodeUrl(context) }
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.license_24px),
-                title = stringResource(R.string.title_oss_license),
-                onClick = { showOssDialog = true }
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_translate_24dp),
-                title = stringResource(R.string.title_translators),
-                onClick = onTranslatorsClick
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_feedback_24dp),
-                title = stringResource(R.string.title_pref_feedback),
-                onClick = { viewModel.openIssuesUrl(context) }
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_donate_24dp),
-                title = stringResource(R.string.brand_donate_button),
-                subtitle = stringResource(R.string.donation_dialog_title),
-                onClick = { showDonationDialog = true }
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_promotion_24dp),
-                title = stringResource(R.string.brand_wa_channel_label),
-                onClick = { Utils.openUri(context, AppConfig.WA_CHANNEL_URL) }
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_feedback_24dp),
-                title = stringResource(R.string.brand_developer),
-                subtitle = stringResource(R.string.brand_developer_wa),
-                onClick = { Utils.openUri(context, AppConfig.DEVELOPER_WA_URL) }
-            )
-            SettingsMenuItem(
-                icon = painterResource(R.drawable.ic_privacy_24dp),
-                title = stringResource(R.string.title_privacy_policy),
-                onClick = { viewModel.openPrivacyPolicyUrl(context) }
-            )
-            VersionInfoBlock(
-                versionText = viewModel.versionText,
-                appIdText = viewModel.appIdText
-            )
-            NavigationBarsSpacer()
+            Scaffold(
+                containerColor = Color.Transparent,
+                contentWindowInsets = WindowInsets(0),
+                topBar = {
+                    AppTopBar(
+                        title = stringResource(R.string.title_about),
+                        onBackClick = onBackClick
+                    )
+                }
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    SettingsMenuItem(
+                        icon = painterResource(R.drawable.license_24px),
+                        title = stringResource(R.string.title_oss_license),
+                        onClick = { showOssDialog = true }
+                    )
+                    SettingsMenuItem(
+                        icon = painterResource(R.drawable.ic_translate_24dp),
+                        title = stringResource(R.string.title_translators),
+                        onClick = onTranslatorsClick
+                    )
+                    SettingsMenuItem(
+                        icon = painterResource(R.drawable.ic_feedback_24dp),
+                        title = stringResource(R.string.title_pref_feedback),
+                        onClick = { viewModel.openIssuesUrl(context) }
+                    )
+                    SettingsMenuItem(
+                        icon = painterResource(R.drawable.ic_donate_24dp),
+                        title = stringResource(R.string.brand_donate_button),
+                        subtitle = stringResource(R.string.donation_dialog_title),
+                        onClick = { showDonationDialog = true }
+                    )
+                    SettingsMenuItem(
+                        icon = painterResource(R.drawable.ic_promotion_24dp),
+                        title = stringResource(R.string.brand_wa_channel_label),
+                        onClick = { Utils.openUri(context, AppConfig.WA_CHANNEL_URL) }
+                    )
+                    SettingsMenuItem(
+                        icon = painterResource(R.drawable.ic_feedback_24dp),
+                        title = stringResource(R.string.brand_developer),
+                        subtitle = stringResource(R.string.brand_developer_wa),
+                        onClick = { Utils.openUri(context, AppConfig.DEVELOPER_WA_URL) }
+                    )
+                    SettingsMenuItem(
+                        icon = painterResource(R.drawable.ic_privacy_24dp),
+                        title = stringResource(R.string.title_privacy_policy),
+                        onClick = { viewModel.openPrivacyPolicyUrl(context) }
+                    )
+                    VersionInfoBlock(
+                        versionText = viewModel.versionText,
+                        appIdText = viewModel.appIdText
+                    )
+                    NavigationBarsSpacer()
+                }
+            }
         }
     }
 

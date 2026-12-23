@@ -408,17 +408,15 @@ fun MainScreen(
                             }
                         }
                     }
-                    if (selectedTab == 0) {
-                        MainBottomBar(
-                            displayText = displayText,
-                            isRunning = isRunning,
-                            isDarkTheme = isDarkTheme,
-                            onAction = onAction,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .onSizeChanged { bottomBarHeightPx = it.height }
-                        )
-                    }
+                    MainBottomBar(
+                        displayText = displayText,
+                        isRunning = isRunning,
+                        isDarkTheme = isDarkTheme,
+                        onAction = onAction,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .onSizeChanged { bottomBarHeightPx = it.height }
+                    )
                 }
             }
         }
