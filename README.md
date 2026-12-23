@@ -115,6 +115,20 @@ Placeholder yang diganti otomatis oleh aplikasi: `[host]` `[port]` `[user]` `[pa
 4. Modus VPN, proxy, per-app, root, dan tethering tetap berfungsi seperti biasa.
 5. Ping profil SSH = waktu koneksi TCP ke server SSH (atau ke proxy saat mode payload). Batasan wajar: UDP tidak bisa dibawa tunnel — DNS otomatis diubah menjadi DNS-over-TCP, QUIC/HTTP3 fallback ke TCP.
 
+## Config SSH Sendiri di Aplikasi (Tambah Config SSH)
+
+Selain config otomatis dari admin, sekarang ada editor **Tambah Config SSH** (menu titik tiga di kanan atas). Ini mengikuti alur HTTP Custom: kamu isi sendiri akun + payload + bug, seperti contoh repo [HTTP-CUSTOM-HEADERS-VPN](https://github.com/abdoxfox/HTTP-CUSTOM-HEADERS-VPN) yang mengisinya lewat `settings.ini`:
+
+| Kolom | Isi | Perilaku kosong |
+| --- | --- | --- |
+| Username / Password SSH | akun SSH asli (server harus mengenalinya) | username wajib, tanpa ini save ditolak |
+| Payload | payload ala HTTP Custom dengan placeholder `[crlf] [cr] [lf] [ua] [split] [host] [port] [user] [pass] [proxy] [proxyport] [ssl]` | kosong = SSH langsung (mode 0) |
+| Bug / Proxy | `host:port` edge tempat payload dikirim | kosong = langsung ke host SSH |
+
+- Port `443` otomatis TLS dulu (SNI dari host payload), sama dengan mode SSL/TLS HTTP Custom; marker `[ssl]` memaksa TLS di port lain.
+- Kalau bug tidak bisa membuka tunnel, aplikasi otomatis mencoba bug global lalu langsung ke host SSH.
+- Catatan penting: **akun harus akun SSH asli yang valid di server**. Popup "Akun SSH ditolak server" berarti tunnel berfungsi tetapi user/password ditolak server — ganti akun di editor ini atau di `configs/gratisssh.txt` (tanpa build ulang APK).
+
 ## Update Aplikasi Otomatis
 
 - Saat ada rilis baru di [Releases](https://github.com/Ris-Project/xray-client/releases), aplikasi menampilkan dialog **"Update Aplikasi Tersedia"** dengan tombol **Update Aplikasi Sekarang** — APK diunduh dan dipasang langsung tanpa uninstall (config tetap aman).

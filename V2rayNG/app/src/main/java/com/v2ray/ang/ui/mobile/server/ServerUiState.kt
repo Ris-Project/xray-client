@@ -75,6 +75,8 @@ class ServerUiState(
     echConfigList: String = "",
     verifyPeerCertByName: String = "",
     pinnedCA256: String = "",
+    sshPayload: String = "",
+    sshProxy: String = "",
     isFetchingCert: Boolean = false
 ) {
     var configType by mutableStateOf(configType)
@@ -131,6 +133,8 @@ class ServerUiState(
     var echConfigList by mutableStateOf(echConfigList)
     var verifyPeerCertByName by mutableStateOf(verifyPeerCertByName)
     var pinnedCA256 by mutableStateOf(pinnedCA256)
+    var sshPayload by mutableStateOf(sshPayload)
+    var sshProxy by mutableStateOf(sshProxy)
     var isFetchingCert by mutableStateOf(isFetchingCert)
 
     var isRemarksError by mutableStateOf(false)
@@ -160,7 +164,6 @@ class ServerUiState(
                 else -> null
             },
             flow = if (isVless) flow else null,
-            username = if (isSocksOrHttp) username else null,
             secretKey = if (isWireguard || isMasque) secretKey else null,
             publicKey = when {
                 isWireguard || isMasque -> publicKey
@@ -202,6 +205,9 @@ class ServerUiState(
             } else {
                 null
             },
+            username = if (isSocksOrHttp || configType == EConfigType.SSH) username else null,
+            sshPayload = if (configType == EConfigType.SSH) sshPayload.nullIfBlank() else null,
+            sshProxy = if (configType == EConfigType.SSH) sshProxy.nullIfBlank() else null,
             security = streamSecurity,
             sni = sni,
             insecure = allowInsecure,
@@ -284,7 +290,9 @@ class ServerUiState(
                 mldsa65Verify = initialConfig.mldsa65Verify ?: "",
                 echConfigList = initialConfig.echConfigList ?: "",
                 verifyPeerCertByName = initialConfig.verifyPeerCertByName ?: "",
-                pinnedCA256 = initialConfig.pinnedCA256 ?: ""
+                pinnedCA256 = initialConfig.pinnedCA256 ?: "",
+                sshPayload = initialConfig.sshPayload ?: "",
+                sshProxy = initialConfig.sshProxy ?: ""
             )
 
         fun from(

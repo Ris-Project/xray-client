@@ -38,6 +38,7 @@
     <string name="menu_item_import_config_policy_group">Add [Policy group]</string>
     <string name="menu_item_import_config_proxy_chain">Add [Proxy chain]</string>
     <string name="menu_item_import_config_manually_vmess">Add [VMess]</string>
+    <string name="menu_item_import_config_manually_ssh" translatable="false">Tambah Config SSH</string>
     <string name="menu_item_import_config_manually_vless">Add [VLESS]</string>
     <string name="menu_item_import_config_manually_ss">Add [Shadowsocks]</string>
     <string name="menu_item_import_config_manually_socks">Add [SOCKS]</string>
@@ -95,6 +96,14 @@
     <string name="server_lab_security3">security</string>
     <string name="server_lab_id4">Password (optional)</string>
     <string name="server_lab_security4">User (optional)</string>
+    <string name="server_lab_ssh_username" translatable="false">Username SSH</string>
+    <string name="server_lab_ssh_password" translatable="false">Password SSH</string>
+    <string name="server_lab_ssh_payload" translatable="false">Payload (HTTP Custom style)</string>
+    <string name="server_lab_ssh_proxy" translatable="false">Bug / Proxy (host:port)</string>
+    <string name="server_hint_ssh_payload" translatable="false">GET / HTTP/1.1[crlf]Host: bug.com[crlf]Upgrade: websocket[crlf][crlf]</string>
+    <string name="server_hint_ssh_payload_support" translatable="false">Kosong = SSH langsung. Placeholder: [crlf] [cr] [lf] [ua] [split] [host] [port] [user] [pass] [proxy] [proxyport] [ssl]. TLS otomatis di port 443 atau pakai [ssl].</string>
+    <string name="server_hint_ssh_proxy" translatable="false">104.18.106.64:80</string>
+    <string name="server_hint_ssh_proxy_support" translatable="false">Kosong = langsung ke host SSH. Diisi = payload dikirim ke bug/proxy ini dulu.</string>
     <string name="server_lab_encryption">encryption</string>
     <string name="server_lab_flow">flow</string>
     <string name="server_lab_public_key">PublicKey</string>
