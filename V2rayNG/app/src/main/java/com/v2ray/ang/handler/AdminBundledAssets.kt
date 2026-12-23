@@ -5,8 +5,8 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.util.LogUtil
 
 /**
- * The admin config files bundled inside the APK (assets/admin/*.txt, synced from the
- * repository's configs/ folder at build time by the syncAdminConfigAssets Gradle task).
+ * The admin config files bundled inside the APK (assets/admin, synced from the
+ * repository's configs folder at build time by the syncAdminConfigAssets Gradle task).
  *
  * They are the fallback content for the built-in admin subscriptions: right after
  * installing or updating the app - before the tunnel ever ran - raw.githubusercontent.com
