@@ -72,19 +72,29 @@ Tab **SSH** berisi akun SSH yang **hanya bisa ditambahkan oleh admin**. Koneksi 
 
 | Peran | File | Isi |
 | --- | --- | --- |
-| Akun SSH | [`configs/gratisssh.txt`](configs/gratisssh.txt) | `HOST:PORT@USER:PASSWORD` |
-| Proxy / bug | [`configs/gratisproxy.txt`](configs/gratisproxy.txt) | `IP:PORT` atau `DOMAIN:PORT` (satu per baris, dipilih acak saat konek) |
-| Payload | [`configs/gratispayload.txt`](configs/gratispayload.txt) | Baris payload pertama yang bukan komentar |
+| Akun SSH | [`configs/gratisssh.txt`](configs/gratisssh.txt) | `HOST:PORT@USER:PASSWORD` (payload/proxy global) atau `HOST:PORT@USER:PASSWORD#Nama \| payload \| proxy` (khusus per config) |
+| Proxy / bug global | [`configs/gratisproxy.txt`](configs/gratisproxy.txt) | `IP:PORT` atau `DOMAIN:PORT` (satu per baris, dipilih acak saat konek) |
+| Payload global | [`configs/gratispayload.txt`](configs/gratispayload.txt) | Baris payload pertama yang bukan komentar |
 
 ### Format akun SSH
+
+**1. Pakai payload + proxy global** (gratispayload.txt + gratisproxy.txt):
 
 ```
 sgg1.seni-sanggar.my.id:80@cutee:123
 sgg1.seni-sanggar.my.id:443@cutee:123
 ```
 
+**2. Payload + proxy khusus per config** (dipisah tanda `|`): tiap config punya payload dan proxy sendiri, tidak ikut payload/proxy global:
+
+```
+sgg1.seni-sanggar.my.id:80@cutee:123#XL Edukasi Jabar | HEAD / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf] | 104.18.106.64:80
+sgg1.seni-sanggar.my.id:80@cutee:123#XL Edukasi Jatim | HEAD / HTTP/1.1[crlf]Host: io.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf] | 104.17.3.81:80
+```
+
 - Tanpa port juga bisa (default `22`): `host@user:pass`
 - Nama boleh ditambah setelah `#`: `host:port@user:pass#SSH - SG 01`
+- Bagian payload boleh dikosongkan (pakai payload global) tapi proxy tetap diisi: `akun#Nama | | proxy`
 - Format lama `ssh://user:pass@host:port#Nama` masih didukung.
 
 ### Format payload

@@ -155,6 +155,85 @@ class SshFmtTest {
         assertNull(profile)
     }
 
+    // ── extended format: account | payload | proxy ──────────────────────────────
+
+    @Test
+    fun parseAccountWithPayloadAndProxy() {
+        val payload = "HEAD / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf][crlf]" +
+                "PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf]" +
+                "[split]HTTP/ 1[crlf][crlf]"
+        val line = "sgg1.seni-sanggar.my.id:80@cutee:123#XL Edukasi Jabar | $payload | 104.18.106.64:80"
+
+        val profile = SshFmt.parse(line)
+
+        assertNotNull(profile)
+        profile!!
+        assertEquals("sgg1.seni-sanggar.my.id", profile.server)
+        assertEquals("80", profile.serverPort)
+        assertEquals("cutee", profile.username)
+        assertEquals("123", profile.password)
+        assertEquals("XL Edukasi Jabar", profile.remarks)
+        assertEquals(payload, profile.sshPayload)
+        assertEquals("104.18.106.64:80", profile.sshProxy)
+    }
+
+    @Test
+    fun parseAccountWithPayloadOnlyKeepsGlobalProxy() {
+        val line = "ssh.example.com:443@riswan:rahasia#Config Bug | GET wss://BUG.COM/ HTTP/1.1[crlf]Host: [host][crlf][crlf]"
+
+        val profile = SshFmt.parse(line)
+
+        assertNotNull(profile)
+        profile!!
+        assertEquals("GET wss://BUG.COM/ HTTP/1.1[crlf]Host: [host][crlf][crlf]", profile.sshPayload)
+        assertEquals(null, profile.sshProxy)
+    }
+
+    @Test
+    fun parseAccountWithProxyOnlyKeepsGlobalPayload() {
+        val line = "ssh.example.com@riswan:rahasia#Proxy Sendiri | | live.iflix.com:443"
+
+        val profile = SshFmt.parse(line)
+
+        assertNotNull(profile)
+        profile!!
+        assertEquals(null, profile.sshPayload)
+        assertEquals("live.iflix.com:443", profile.sshProxy)
+    }
+
+    @Test
+    fun parsePlainAccountHasNoPayloadSegments() {
+        val profile = SshFmt.parse("sgg1.seni-sanggar.my.id:80@cutee:123#SSH - SG 01")
+
+        assertNotNull(profile)
+        profile!!
+        assertEquals(null, profile.sshPayload)
+        assertEquals(null, profile.sshProxy)
+    }
+
+    @Test
+    fun payloadProxyRoundTripKeepsSegments() {
+        val payload = "HEAD / HTTP/1.1[crlf]Host: io.ruangguru.com[crlf][crlf][split]HTTP/ 1[crlf][crlf]"
+        val original = ProfileItem.create(EConfigType.SSH).apply {
+            server = "sgg1.seni-sanggar.my.id"
+            serverPort = "80"
+            username = "cutee"
+            password = "123"
+            remarks = "XL Edukasi Jatim"
+            sshPayload = payload
+            sshProxy = "104.17.3.81:80"
+        }
+
+        val exportedLine = SshFmt.toUri(original)
+        val reparsed = SshFmt.parse(exportedLine)
+
+        assertNotNull(reparsed)
+        reparsed!!
+        assertEquals(original.remarks, reparsed.remarks)
+        assertEquals(payload, reparsed.sshPayload)
+        assertEquals("104.17.3.81:80", reparsed.sshProxy)
+    }
+
     // ── round trip ───────────────────────────────────────────────────────────────
 
     @Test

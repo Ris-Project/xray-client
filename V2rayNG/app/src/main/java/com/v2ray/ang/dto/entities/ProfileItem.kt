@@ -21,6 +21,12 @@ data class ProfileItem(
     var flow: String? = null,
     var username: String? = null,
 
+    // SSH payload-mode extras (EConfigType.SSH only): a per-config payload line and
+    // bug/proxy "host:port". When set they override the admin's global
+    // gratispayload.txt / gratisproxy.txt files for this one config.
+    var sshPayload: String? = null,
+    var sshProxy: String? = null,
+
     var network: String? = null,
     var headerType: String? = null,
     var host: String? = null,

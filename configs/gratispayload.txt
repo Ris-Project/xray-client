@@ -1,10 +1,12 @@
 # Config Gratis SSH - Payload (Admin RiswanTSM)
 # ------------------------------------------------------------------
-# Payload untuk akun SSH (mode payload). Baris PERTAMA yang bukan komentar
-# dipakai sebagai payload saat konek (dipilih dari atas ke bawah).
+# Payload GLOBAL untuk akun SSH mode payload. Baris PERTAMA yang bukan komentar
+# dipakai oleh config SSH yang TIDAK punya payload sendiri. Config yang punya
+# payload khusus (format "akun#Nama | payload | proxy" di gratisssh.txt) tidak
+# memakai file ini, jadi tiap config bisa punya payload berbeda-beda.
 #
 # Contoh (ganti BUG.COM dengan bug yang aktif):
-#   GET wss://BUG.COM/ HTTP/1.1[crlf]Host: sgg1.seni-sanggar.my.id[crlf]Upgrade: websocket[crlf][crlf]
+#   GET wss://BUG.COM/ HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf]
 #
 # Placeholder yang didukung (diganti otomatis oleh aplikasi):
 #   [host]      = host akun SSH (mis. sgg1.seni-sanggar.my.id)
@@ -15,8 +17,10 @@
 #   [proxyport] = port proxy yang aktif (mis. 80)
 #   [ua]        = user-agent Chrome Android
 #   [crlf]      = \r\n   |   [cr] = \r   |   [lf] = \n
+#   [split]     = payload dikirim dua tahap (jeda dulu, baru lanjut)
 #
-# Tips: pakai [host] supaya satu payload dipakai untuk semua akun SSH, contoh:
+# Tips: pakai [host] supaya satu payload global dipakai untuk semua akun SSH
+# yang tidak punya payload sendiri, contoh:
 #   GET wss://BUG.COM/ HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf]
 #
 # Baris yang diawali tanda '#' adalah komentar dan diabaikan aplikasi.

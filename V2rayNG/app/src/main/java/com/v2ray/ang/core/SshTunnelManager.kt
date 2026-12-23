@@ -237,9 +237,15 @@ object SshTunnelManager {
         val user = profile.username.orEmpty().ifEmpty { SSH_DEFAULT_USER }
         val password = profile.password.orEmpty()
 
-        // Payload mode assets come from the admin files (cached on app start by the UI).
-        val proxy = AdminSshAssetsManager.getProxy()
-        val rawPayload = AdminSshAssetsManager.getPayload()
+        // Payload mode: a config with its own payload/proxy segments (the "account |
+        // payload | proxy" line format) uses those; the admin's global files are the
+        // fallback so old-style lines keep working unchanged.
+        val profileProxy = profile.sshProxy?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            AdminSshAssetsManager.parseProxy(it)
+        }
+        val profilePayload = profile.sshPayload?.trim()?.takeIf { it.isNotEmpty() }
+        val proxy = profileProxy ?: AdminSshAssetsManager.getProxy()
+        val rawPayload = profilePayload ?: AdminSshAssetsManager.getPayload()
 
         val jsch = JSch()
         val session = jsch.getSession(user, host, port)
@@ -297,21 +303,28 @@ object SshTunnelManager {
             return socket
         }
 
-        /** Sends the payload and swallows the HTTP response (up to the SSH banner start). */
+        /** Sends the payload (split parts one by one when it contains [split]) and swallows the HTTP response (up to the SSH banner start). */
         private fun injectPayload(socket: Socket) {
             val payload = rawPayload ?: return
             try {
-                socket.getOutputStream().write(
-                    AdminSshAssetsManager.resolvePayload(
-                        raw = payload,
-                        host = sshHost,
-                        port = sshPort,
-                        user = sshUser,
-                        pass = sshPass,
-                        proxy = proxy,
-                    )
+                val parts = AdminSshAssetsManager.resolvePayloadParts(
+                    raw = payload,
+                    host = sshHost,
+                    port = sshPort,
+                    user = sshUser,
+                    pass = sshPass,
+                    proxy = proxy,
                 )
-                socket.getOutputStream().flush()
+                val output = socket.getOutputStream()
+                parts.forEachIndexed { index, part ->
+                    if (index > 0) {
+                        // Tunnel-app style: pause between the split parts so the bug edge
+                        // answers the first request before the second one arrives.
+                        Thread.sleep(SPLIT_SEND_DELAY_MS)
+                    }
+                    output.write(part)
+                    output.flush()
+                }
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "SshTunnelManager: payload send failed: ${e.message}")
                 return
@@ -383,4 +396,5 @@ object SshTunnelManager {
     private const val MEASURE_TIMEOUT_S = 10L
     private const val PUSHBACK_READ_BUFFER = 4096
     private const val PAYLOAD_RESPONSE_TIMEOUT_MS = 10_000L
+    private const val SPLIT_SEND_DELAY_MS = 700L
 }

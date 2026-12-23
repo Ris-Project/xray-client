@@ -74,32 +74,54 @@ object AdminSshAssetsManager {
         return entries[Random.nextInt(entries.size)]
     }
 
-    /** Parses one "host:port" proxy line (domain or IP). */
-    private fun parseProxy(line: String): SshProxy? {
-        val lastColon = line.lastIndexOf(':')
+    /** Parses one "host:port" proxy line (domain or IP). Public so per-config proxies from the SSH line can reuse the same rules. */
+    fun parseProxy(line: String): SshProxy? {
+        val trimmed = line.trim()
+        val lastColon = trimmed.lastIndexOf(':')
         if (lastColon <= 0) return null
-        val host = line.substring(0, lastColon).removeSurrounding("[", "]").trim()
-        val port = line.substring(lastColon + 1).trim().toIntOrNull() ?: return null
+        val host = trimmed.substring(0, lastColon).removeSurrounding("[", "]").trim()
+        val port = trimmed.substring(lastColon + 1).trim().toIntOrNull() ?: return null
         if (host.isEmpty() || port <= 0 || port > 65535) return null
         return SshProxy(host = host, port = port)
     }
 
-    /** Small placeholder renderer shared by the UI preview and the tunnel handshake. */
+    /**
+     * Placeholder renderer shared by the UI preview and the tunnel handshake.
+     * A payload may contain the [split] marker; everything before it and everything
+     * after it are resolved and sent as two separate writes with a pause in between
+     * (the tunnel-app trick of sending a first request, waiting, then the second).
+     */
     fun resolvePayload(raw: String, host: String, port: Int, user: String, pass: String, proxy: SshProxy?): ByteArray {
-        val ua = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
-        val resolved = raw
-            .replace("[ua]", ua, ignoreCase = true)
-            .replace("[host]", host, ignoreCase = true)
-            .replace("[port]", port.toString(), ignoreCase = true)
-            .replace("[user]", user, ignoreCase = true)
-            .replace("[pass]", pass, ignoreCase = true)
-            .replace("[proxy]", proxy?.host ?: host, ignoreCase = true)
-            .replace("[proxyport]", proxy?.port?.toString() ?: port.toString(), ignoreCase = true)
-            .replace("[crlf]", "\r\n", ignoreCase = true)
-            .replace("[cr]", "\r", ignoreCase = true)
-            .replace("[lf]", "\n", ignoreCase = true)
-        return resolved.toByteArray(Charsets.ISO_8859_1)
+        val parts = resolvePayloadParts(raw, host, port, user, pass, proxy)
+        return parts.reduce { acc, bytes -> acc + bytes }
     }
+
+    /**
+     * Resolves the payload placeholders and returns one byte array per [split] part.
+     * Placeholders: [host] [port] [user] [pass] [proxy] [proxyport] [ua] [crlf] [cr] [lf];
+     * the [split] marker itself is consumed here and becomes the part boundary.
+     */
+    fun resolvePayloadParts(raw: String, host: String, port: Int, user: String, pass: String, proxy: SshProxy?): List<ByteArray> {
+        val ua = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+        val partLines = raw.split(PAYLOAD_SPLIT_MARKER_REGEX)
+        return partLines.map { part ->
+            val resolved = part
+                .replace("[ua]", ua, ignoreCase = true)
+                .replace("[host]", host, ignoreCase = true)
+                .replace("[port]", port.toString(), ignoreCase = true)
+                .replace("[user]", user, ignoreCase = true)
+                .replace("[pass]", pass, ignoreCase = true)
+                .replace("[proxy]", proxy?.host ?: host, ignoreCase = true)
+                .replace("[proxyport]", proxy?.port?.toString() ?: port.toString(), ignoreCase = true)
+                .replace("[crlf]", "\r\n", ignoreCase = true)
+                .replace("[cr]", "\r", ignoreCase = true)
+                .replace("[lf]", "\n", ignoreCase = true)
+            resolved.toByteArray(Charsets.ISO_8859_1)
+        }
+    }
+
+    /** The [split] marker (any casing), optionally written with spaces around it like "[split] ". */
+    private val PAYLOAD_SPLIT_MARKER_REGEX = Regex("(?i)\\[split\\]")
 
     private fun fetchText(url: String): String? {
         return try {

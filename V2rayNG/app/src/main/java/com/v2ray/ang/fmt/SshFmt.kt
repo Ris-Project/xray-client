@@ -17,12 +17,22 @@ import java.net.URI
  *    the port the bug/proxy edge answers on; the real SSH server sits behind it).
  *    The port may be omitted (defaults to 22). A remark may follow a '#'.
  *
- * 2. URI format, kept for compatibility:
+ * 2. Tunnel-app account format with a per-config payload and proxy, so every config
+ *    carries its own bug/payload instead of sharing the global admin files:
+ *        host:port@user:pass#Nama | payload | proxy:port
+ *    Example:
+ *        sgg1.seni-sanggar.my.id:80@cutee:123#XL Edukasi Jabar | HEAD / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf] | 104.18.106.64:80
+ *    The payload and proxy segments are optional (payload only = keep the global
+ *    proxy, and vice versa). Payload placeholders ([host], [crlf], [split], ...)
+ *    stay raw here and are resolved at connect time. Neither segment may contain
+ *    the '|' separator itself.
+ *
+ * 3. URI format, kept for compatibility:
  *        ssh://user:password@host:port#Nama Server
  *
  * Parsing mirrors SocksFmt, the closest simple-auth protocol, so behavior stays
- * consistent across both formats. Payload and proxy come from the separate admin
- * files (gratispayload.txt / gratisproxy.txt), not from the account line.
+ * consistent across both formats. When the line carries no payload/proxy segments
+ * the admin's global files (gratispayload.txt / gratisproxy.txt) are used instead.
  */
 object SshFmt : FmtBase() {
 
@@ -31,16 +41,50 @@ object SshFmt : FmtBase() {
     /**
      * Parses an SSH account line into a ProfileItem object.
      *
+     * The optional " | payload | proxy" segments are stripped first, so both the
+     * plain account line and the extended per-config line end up in the same
+     * account parser.
+     *
      * @param str the SSH account line to parse
      * @return the parsed ProfileItem object, or null if parsing fails
      */
     fun parse(str: String): ProfileItem? {
         val trimmed = str.trim()
-        return if (trimmed.startsWith(AppConfig.SSH, ignoreCase = true)) {
-            parseUri(trimmed)
+        val segments = splitPayloadSegments(trimmed)
+        return if (segments.account.startsWith(AppConfig.SSH, ignoreCase = true)) {
+            parseUri(segments.account)?.apply { fillPayloadSegments(this, segments) }
         } else {
-            parseAccount(trimmed)
+            parseAccount(segments.account)?.apply { fillPayloadSegments(this, segments) }
         }
+    }
+
+    /** The optional per-config segments of an SSH line, split on '|'. */
+    private data class PayloadSegments(
+        val account: String,
+        val payload: String?,
+        val proxy: String?,
+    )
+
+    /**
+     * Splits "account#Name | payload | proxy" into its segments. The account part
+     * keeps its '#remark' so parseAccount can name the config. Missing trailing
+     * segments stay null, so the global admin files still apply.
+     */
+    private fun splitPayloadSegments(str: String): PayloadSegments {
+        if (!str.contains(SEGMENT_SEPARATOR)) {
+            return PayloadSegments(account = str, payload = null, proxy = null)
+        }
+        val parts = str.split(SEGMENT_SEPARATOR)
+        val account = parts[0].trim()
+        val payload = parts.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
+        val proxy = parts.getOrNull(2)?.trim()?.takeIf { it.isNotEmpty() }
+        return PayloadSegments(account = account, payload = payload, proxy = proxy)
+    }
+
+    /** Moves the parsed per-config payload/proxy into the profile. */
+    private fun fillPayloadSegments(config: ProfileItem, segments: PayloadSegments) {
+        config.sshPayload = segments.payload
+        config.sshProxy = segments.proxy
     }
 
     /** Parses the tunnel-app account format: host:port@user:pass (port optional). */
@@ -119,6 +163,8 @@ object SshFmt : FmtBase() {
 
     /**
      * Converts a ProfileItem object to an SSH account line (host:port@user:pass#Name).
+     * When the profile carries its own payload/proxy they are appended as the
+     * " | payload | proxy" segments so sharing/export keeps the full config.
      * Note: usernames and passwords must not contain '@' or ':'; that is the same
      * limitation the tunnel-app account format has.
      *
@@ -133,6 +179,16 @@ object SshFmt : FmtBase() {
         } else {
             ""
         }
-        return "$host:$port@$auth#${config.remarks}"
+        val line = StringBuilder("$host:$port@$auth#${config.remarks}")
+        config.sshPayload?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            line.append(" ").append(SEGMENT_SEPARATOR).append(" ").append(it)
+        }
+        config.sshProxy?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            line.append(" ").append(SEGMENT_SEPARATOR).append(" ").append(it)
+        }
+        return line.toString()
     }
+
+    /** Segment separator of the extended "account | payload | proxy" line format. */
+    const val SEGMENT_SEPARATOR = "|"
 }
