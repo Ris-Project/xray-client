@@ -23,8 +23,8 @@ android {
         applicationId = "com.v2ray.ang"
         minSdk = 24
         targetSdk = 37
-        versionCode = 783
-        versionName = "2.7.10"
+        versionCode = 784
+        versionName = "2.7.11"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {

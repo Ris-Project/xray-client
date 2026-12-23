@@ -311,6 +311,12 @@ fun MainScreen(
                                 .padding(top = innerPadding.calculateTopPadding(), bottom = bottomBarHeight)
                         )
 
+                        3 -> LogScreen(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(top = innerPadding.calculateTopPadding(), bottom = bottomBarHeight)
+                        )
+
                         else -> {
                             if (groups.isNotEmpty()) {
                                 Column(
@@ -431,13 +437,14 @@ fun MainScreen(
 
 }
 
-/** Bottom navigation model: Home, Stats, Riwayat, Pengaturan. */
+/** Bottom navigation model: Home, Stats, Riwayat, Log, Pengaturan. */
 private data class BottomNavItem(val iconRes: Int, val labelRes: Int, val settings: Boolean = false)
 
 private fun bottomNavItems(): List<BottomNavItem> = listOf(
     BottomNavItem(R.drawable.ic_home_24dp, R.string.title_home),
     BottomNavItem(R.drawable.ic_chart_24dp, R.string.title_stats),
     BottomNavItem(R.drawable.ic_history_24dp, R.string.title_history),
+    BottomNavItem(R.drawable.ic_terminal_24dp, R.string.title_log),
     BottomNavItem(R.drawable.ic_settings_24dp, R.string.title_settings, settings = true),
 )
 

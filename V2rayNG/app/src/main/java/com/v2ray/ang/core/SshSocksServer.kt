@@ -3,6 +3,7 @@ package com.v2ray.ang.core
 import com.jcraft.jsch.ChannelDirectTCPIP
 import com.jcraft.jsch.Session
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.handler.ConnectionLogManager
 import com.v2ray.ang.util.LogUtil
 import java.io.InputStream
 import java.io.OutputStream
@@ -271,6 +272,7 @@ class SshSocksServer(
                 AppConfig.TAG,
                 "SshSocksServer: no live SSH session (reconnecting?) - refusing connect to $host:$port"
             )
+            ConnectionLogManager.warn("SSH: sesi tidak aktif, koneksi ke $host:$port ditolak sesaat")
             return null
         }
         return try {
@@ -281,6 +283,7 @@ class SshSocksServer(
             channel
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "SshSocksServer: direct-tcpip to $host:$port failed: ${e.message}")
+            ConnectionLogManager.error("SSH: server menolak forwarding ke $host:$port (${e.message?.take(60) ?: "unknown"})")
             null
         }
     }

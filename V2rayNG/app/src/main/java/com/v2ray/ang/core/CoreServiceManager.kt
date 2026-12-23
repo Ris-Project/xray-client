@@ -32,6 +32,7 @@ import com.v2ray.ang.service.NetworkMonitor
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.handler.ConnectionHistoryManager
+import com.v2ray.ang.handler.ConnectionLogManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -172,6 +173,13 @@ object CoreServiceManager {
         }
 
         NotificationManager.showNotification(currentConfig)
+        ConnectionLogManager.log(
+            if (config.configType == EConfigType.SSH) {
+                "SSH: memulai tunnel ke ${config.server}:${config.serverPort} (${config.remarks})"
+            } else {
+                "V2Ray: memulai core untuk ${config.remarks} ..."
+            }
+        )
         if (dialerAddr.isNotNullEmpty()) {
             CoreNativeManager.reconcileBrowserDialer(dialerAddr)
         }
@@ -184,13 +192,16 @@ object CoreServiceManager {
             val result = CoreConfigManager.getV2rayConfig(service, guid)
             LogUtil.d(AppConfig.TAG, result.content)
             if (!result.status) {
+                ConnectionLogManager.error("V2Ray: config gagal - ${result.errorMessage.ifBlank { "unknown" }}")
                 error(result.errorMessage.ifBlank { "Failed to get V2Ray config" })
             }
             coreController.startLoop(result.content, tunFd)
 
             if (!isRunning()) {
+                ConnectionLogManager.error("V2Ray: core gagal dijalankan")
                 error("Core failed to start")
             }
+            ConnectionLogManager.ok("V2Ray: core aktif")
         }
 
         if (browserDialer != null) {
@@ -219,6 +230,7 @@ object CoreServiceManager {
         }
         NotificationManager.startSpeedNotification()
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Core started successfully")
+        ConnectionLogManager.ok(if (currentConfig?.configType == EConfigType.SSH) "VPN berjalan (mode SSH)" else "VPN berjalan (mode V2Ray)")
     }
 
     /**
@@ -231,6 +243,7 @@ object CoreServiceManager {
         stopStatsRecorder()
         currentConfig?.let {
             ConnectionHistoryManager.record(it.remarks, it.configType.name, started = false)
+            ConnectionLogManager.log("Koneksi diputus (${it.remarks})")
         }
         val service = getService() ?: return false
 
@@ -478,6 +491,11 @@ object CoreServiceManager {
                     LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
                     errorStr = e.message?.substringAfter("\":").orEmpty()
                 }
+            }
+            if (time >= 0L) {
+                ConnectionLogManager.ok("Tes koneksi: $time ms")
+            } else {
+                ConnectionLogManager.error("Tes koneksi gagal: ${errorStr.ifBlank { "unknown" }}")
             }
 
             ensureActive()

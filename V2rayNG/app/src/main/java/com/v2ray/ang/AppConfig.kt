@@ -184,6 +184,7 @@ object AppConfig {
     const val CACHE_STAT_SESSION_DOWN = "cache_stat_session_down"
     const val CACHE_STAT_SESSION_START = "cache_stat_session_start"
     const val CACHE_CONNECTION_HISTORY = "cache_connection_history"
+    const val CACHE_CONNECTION_LOG = "cache_connection_log"
 
     const val DELAY_TEST_URL = "https://www.gstatic.com/generate_204"
     const val DELAY_TEST_URL2 = "https://www.google.com/generate_204"

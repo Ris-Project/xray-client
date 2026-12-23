@@ -6,6 +6,7 @@ import com.jcraft.jsch.SocketFactory
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.handler.AdminSshAssetsManager
+import com.v2ray.ang.handler.ConnectionLogManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.LogUtil
 import java.io.ByteArrayInputStream
@@ -22,6 +23,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -72,6 +74,12 @@ object SshTunnelManager {
 
     @Volatile
     private var boundPort = 0
+
+    /** Edges whose tunnel opened (HTTP 101) but whose SSH data path died afterwards, until the ban expires. */
+    private val deadEdges = ConcurrentHashMap<String, Long>()
+
+    /** The edge that produced the socket of the most recent connect attempt ("host:port"). */
+    private val lastOpenedEdge = AtomicReference<String?>(null)
 
     fun isSshMode(): Boolean = sshMode
 
@@ -243,10 +251,13 @@ object SshTunnelManager {
                     }
                     currentSession = session
                     lastSshError = null
+                    // This edge carried a full SSH login: it is healthy, lift any earlier ban.
+                    lastOpenedEdge.get()?.let { deadEdges.remove(it) }
                     LogUtil.i(
                         AppConfig.TAG,
                         "SshTunnelManager: SSH session up (attempt #${attempt + 1}, ${profile.server}:${profile.serverPort})"
                     )
+                    ConnectionLogManager.ok("SSH: koneksi berhasil - login ${profile.username.orEmpty().ifEmpty { SSH_DEFAULT_USER }} OK (${profile.server}:${profile.serverPort})")
                     if (firstAttempt) {
                         firstConnectError = null
                         firstConnect.countDown()
@@ -258,6 +269,7 @@ object SshTunnelManager {
                         AppConfig.TAG,
                         "SshTunnelManager: SSH session dropped (${profile.server}:${profile.serverPort}); reconnecting"
                     )
+                    ConnectionLogManager.warn("SSH: sesi terputus, menghubungkan ulang ...")
                 } finally {
                     try {
                         session.disconnect()
@@ -277,6 +289,15 @@ object SshTunnelManager {
                     AppConfig.TAG,
                     "SshTunnelManager: SSH connect attempt #${attempt + 1} failed: $detail (${profile.server}:${profile.serverPort})"
                 )
+                // The edge that just failed during the SSH handshake opened a tunnel that
+                // could not carry SSH data (e.g. a websocket bug that answers 101 and then
+                // resets binary traffic). Ban it for a while so the next attempt starts
+                // somewhere else instead of repeating the same reset forever.
+                lastOpenedEdge.get()?.let { key ->
+                    deadEdges[key] = System.currentTimeMillis() + EDGE_BAN_MS
+                    LogUtil.w(AppConfig.TAG, "SshTunnelManager: edge $key banned for ${EDGE_BAN_MS / 1000}s (SSH handshake died on it)")
+                    ConnectionLogManager.warn("Edge $key ditandai bermasalah, mencoba jalur lain berikutnya")
+                }
             }
             firstAttempt = false
             attempt++
@@ -389,6 +410,7 @@ object SshTunnelManager {
                 primaryProxy = proxy,
                 fallbackProxies = fallbackProxies,
                 rawPayload = rawPayload,
+                attempt = attempt,
                 protect = ::protectSocket,
             )
         )
@@ -412,6 +434,7 @@ object SshTunnelManager {
         private val primaryProxy: AdminSshAssetsManager.SshProxy?,
         private val fallbackProxies: List<AdminSshAssetsManager.SshProxy>,
         private val rawPayload: String?,
+        private val attempt: Int = 0,
         private val protect: (Socket) -> Boolean,
     ) : SocketFactory {
 
@@ -428,38 +451,57 @@ object SshTunnelManager {
                 primaryProxy?.let { add(it) }
                 fallbackProxies.forEach { if (it != primaryProxy) add(it) }
             }
-            edges.forEachIndexed { index, edge ->
+            // Rotate the healthy edges by attempt, so every reconnect starts at another
+            // entry and one dead bug cannot pin the tunnel. Edges whose tunnel opened but
+            // whose SSH data path died (websocket bug answering 101 and then resetting
+            // binary traffic) are pushed to the very back until their ban expires.
+            val now = System.currentTimeMillis()
+            val healthy = edges.filter { (deadEdges[it.edgeKey()] ?: 0L) < now }
+            val banned = edges.filter { (deadEdges[it.edgeKey()] ?: 0L) >= now }
+            val ordered = healthy.rotate(attempt) + banned
+            ordered.forEachIndexed { index, edge ->
                 try {
-                    return openEdge(edge.host, edge.port, edge)
+                    val socket = openEdge(edge.host, edge.port, edge)
+                    lastOpenedEdge.set(edge.edgeKey())
+                    return socket
                 } catch (e: IOException) {
                     // The edge answered like a plain HTTP server (redirect/block page) or
                     // refused us: it cannot carry the tunnel. Walk the remaining bug list,
                     // then retry directly against the SSH host, whose own edge (nginx
                     // websocket upgrade, sslh, ...) can.
-                    val next = if (index < edges.lastIndex) "trying next bug" else "retrying direct to $sshHost:$sshPort"
+                    val next = if (index < ordered.lastIndex || banned.isNotEmpty()) {
+                        "trying next bug"
+                    } else {
+                        "retrying direct to $sshHost:$sshPort"
+                    }
                     LogUtil.w(
                         AppConfig.TAG,
                         "SshTunnelManager: edge ${edge.host}:${edge.port} unusable (${e.message}); $next"
                     )
                 }
             }
-            return openEdge(sshHost, sshPort, null)
+            val socket = openEdge(sshHost, sshPort, null)
+            lastOpenedEdge.set("$sshHost:$sshPort")
+            return socket
         }
 
         /** Opens [host:port], injects the payload and consumes the handshake response. Throws [IOException] when the edge cannot carry the tunnel. */
         private fun openEdge(host: String, port: Int, edge: AdminSshAssetsManager.SshProxy?): Socket {
             val socket = Socket()
             protect(socket)
+            ConnectionLogManager.log("TCP: menghubungkan $host:$port ...")
             try {
                 LogUtil.i(AppConfig.TAG, "SshTunnelManager: TCP connecting to edge $host:$port ...")
                 socket.connect(InetSocketAddress(host, port), SOCKET_CONNECT_TIMEOUT_MS)
                 LogUtil.i(AppConfig.TAG, "SshTunnelManager: TCP connected to edge $host:$port")
+                ConnectionLogManager.ok("TCP: tersambung ke $host:$port")
                 val parts = resolveParts(edge)
                 var live: Socket = socket
                 if (needsTls(port)) {
                     live = wrapTls(socket, sniHostFor(host, parts))
                 }
                 if (injectPayload(live, parts) == EdgeOutcome.REJECTED) {
+                    ConnectionLogManager.warn("Edge $host:$port menjawab seperti web biasa, bukan tunnel")
                     throw IOException("edge $host:$port answered like a web server, not a tunnel")
                 }
                 return live
@@ -496,6 +538,7 @@ object SshTunnelManager {
         private fun wrapTls(socket: Socket, sniHost: String): Socket {
             try {
                 LogUtil.i(AppConfig.TAG, "SshTunnelManager: TLS handshake starting (SNI $sniHost) ...")
+                ConnectionLogManager.log("SSL/TLS: handshake ke $sniHost ...")
                 socket.soTimeout = TLS_HANDSHAKE_TIMEOUT_MS
                 val context = javax.net.ssl.SSLContext.getInstance("TLS")
                 context.init(
@@ -525,6 +568,7 @@ object SshTunnelManager {
                     AppConfig.TAG,
                     "SshTunnelManager: TLS handshake OK (SNI $sniHost, ${ssl.session.protocol} ${ssl.session.cipherSuite})"
                 )
+                ConnectionLogManager.ok("SSL/TLS: handshake OK (${ssl.session.protocol})")
                 return ssl
             } catch (e: Exception) {
                 throw IOException("TLS handshake with $sniHost failed: ${e.message ?: e.javaClass.simpleName}", e)
@@ -574,6 +618,9 @@ object SshTunnelManager {
             val output = socket.getOutputStream()
             var sawResponseBytes = false
             LogUtil.i(AppConfig.TAG, "SshTunnelManager: payload resolved: ${parts.size} part(s)")
+            if (parts.isNotEmpty()) {
+                ConnectionLogManager.log("Payload: mengirim ${parts.size} bagian ...")
+            }
             try {
                 parts.forEachIndexed { index, part ->
                     if (index > 0) {
@@ -600,6 +647,12 @@ object SshTunnelManager {
                                 AppConfig.TAG,
                                 "SshTunnelManager: tunnel opened (part ${index + 1}/${parts.size}, ${phase.pushback.size} SSH bytes pushed back)"
                             )
+                            val banner = phase.pushback.toString(Charsets.ISO_8859_1).lineSequence().firstOrNull().orEmpty()
+                            if (banner.startsWith("SSH-")) {
+                                ConnectionLogManager.ok("Tunnel terbuka - server SSH: $banner")
+                            } else {
+                                ConnectionLogManager.ok("Tunnel terbuka (bug jawab 101/2xx)")
+                            }
                             return EdgeOutcome.TUNNELED
                         }
 
@@ -677,6 +730,10 @@ object SshTunnelManager {
                         LogUtil.i(
                             AppConfig.TAG,
                             "SshTunnelManager: server response: ${pending.substring(0, pending.indexOf("\r\n")).take(120)} (HTTP $status)"
+                        )
+                        ConnectionLogManager.log(
+                            "Server: ${pending.substring(0, pending.indexOf("\r\n")).take(60)}" +
+                                    (status?.let { " (HTTP $it)" } ?: "")
                         )
                         if (status != null && (status == 101 || status in 200..299)) {
                             val after = stripLeadingHttpResponses(pending.substring(headerEnd + 4))
@@ -775,6 +832,9 @@ object SshTunnelManager {
     private fun <T> List<T>.rotate(n: Int): List<T> =
         if (isEmpty()) this else drop(n % size) + take(n % size)
 
+    /** Stable identifier of an edge for the dead-edge ban map. */
+    private fun AdminSshAssetsManager.SshProxy.edgeKey(): String = "$host:$port"
+
     private const val SSH_DEFAULT_USER = "root"
     private const val FIRST_CONNECT_TIMEOUT_MS = 20_000L
     private const val CONNECT_TIMEOUT_MS = 25_000
@@ -794,4 +854,5 @@ object SshTunnelManager {
     private const val TLS_PORT = 443
     private const val TLS_HANDSHAKE_TIMEOUT_MS = 10_000
     private const val PAYLOAD_SSL_MARKER = "[ssl]"
+    private const val EDGE_BAN_MS = 10 * 60_000L
 }

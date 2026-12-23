@@ -348,6 +348,9 @@
     <string name="title_home">Home</string>
     <string name="title_stats">Stats</string>
     <string name="title_history">Riwayat</string>
+    <string name="title_log">Log</string>
+    <string name="log_empty">Belum ada log koneksi.\nTekan Connect untuk melihat langkah koneksi SSH/V2Ray di sini.</string>
+    <string name="log_clear">Bersihkan Log</string>
     <string name="config_section_pick">Pilih Jenis Config</string>
     <string name="config_section_list">Daftar Config</string>
     <string name="config_status_active">Aktif</string>
