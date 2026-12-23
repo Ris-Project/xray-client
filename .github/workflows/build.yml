@@ -130,7 +130,7 @@ jobs:
           echo "version=$VER" >> "$GITHUB_OUTPUT"
 
       - name: Create Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           token: ${{ github.token }}
           tag_name: v${{ steps.version.outputs.version }}-build.${{ github.run_number }}
