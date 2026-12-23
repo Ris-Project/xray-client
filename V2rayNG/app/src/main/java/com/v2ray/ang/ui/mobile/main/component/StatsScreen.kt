@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -80,7 +81,7 @@ fun StatsScreen(
                 .size(96.dp)
                 .clip(RoundedCornerShape(28.dp))
                 .background(
-                    if (isRunning) colorPing.copy(alpha = 0.15f)
+                    if (isRunning) Color(0xFF35D383).copy(alpha = 0.18f)
                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f)
                 ),
             contentAlignment = Alignment.Center
@@ -88,7 +89,7 @@ fun StatsScreen(
             Icon(
                 painter = painterResource(if (isRunning) R.drawable.ic_signal_bars_24dp else R.drawable.ic_flash_off_24dp),
                 contentDescription = null,
-                tint = if (isRunning) colorPing else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (isRunning) Color(0xFF35D383) else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(44.dp)
             )
         }
@@ -97,7 +98,7 @@ fun StatsScreen(
             text = stringResource(if (isRunning) R.string.stats_connected else R.string.stats_disconnected),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
-            color = if (isRunning) colorPing else MaterialTheme.colorScheme.onSurfaceVariant
+            color = if (isRunning) Color(0xFF35D383) else MaterialTheme.colorScheme.onSurfaceVariant
         )
         if (runningServerName.isNotBlank()) {
             Spacer(Modifier.height(4.dp))

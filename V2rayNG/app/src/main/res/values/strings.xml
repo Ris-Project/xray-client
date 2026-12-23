@@ -344,14 +344,17 @@
     <string name="donation_dialog_message" translatable="false">Scan QRIS di bawah untuk mendukung biaya server gratis BaseTunnel. Terima kasih atas dukungannya.</string>
     <string name="donation_dialog_close" translatable="false">Tutup</string>
 
-    <!-- Bottom navigation + Stats/Tes Speed -->
+    <!-- Bottom navigation + Stats/WA Admin -->
     <string name="title_home">Home</string>
     <string name="title_stats">Stats</string>
     <string name="title_history">Riwayat</string>
-    <string name="title_speedtest">Tes Speed</string>
-    <string name="speedtest_open_browser">Buka di Browser</string>
-    <string name="speedtest_load_failed">Gagal memuat halaman tes kecepatan.\nPeriksa koneksi internet Anda lalu coba lagi.</string>
-    <string name="speedtest_retry">Coba Lagi</string>
+    <string name="title_wa_admin">WA Admin</string>
+    <string name="wa_admin_header">Hubungi Admin</string>
+    <string name="wa_admin_desc">Butuh bantuan soal config, koneksi, atau pembelian? Chat langsung admin BaseTunnel via WhatsApp.</string>
+    <string name="wa_admin_name">Admin BaseTunnel</string>
+    <string name="wa_admin_copy">Salin Nomor</string>
+    <string name="wa_admin_copied">Nomor tersalin</string>
+    <string name="wa_admin_chat_button">Chat WhatsApp Admin</string>
     <string name="title_log">Log</string>
     <string name="log_empty">Belum ada log koneksi.\nTekan Connect untuk melihat langkah koneksi SSH/V2Ray di sini.</string>
     <string name="log_clear">Bersihkan Log</string>

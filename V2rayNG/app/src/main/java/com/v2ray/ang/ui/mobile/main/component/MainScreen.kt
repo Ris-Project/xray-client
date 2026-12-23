@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -82,7 +84,6 @@ fun MainScreen(
     val isRunning = uiState.isRunning
     val displayText = mainViewModel.formatStatus(uiState.status)
     val selectedGuid = uiState.selectedGuid
-    val doubleColumnDisplay = uiState.doubleColumnDisplay
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
     val updatePrompt by mainViewModel.updatePrompt.collectAsStateWithLifecycle()
@@ -226,7 +227,7 @@ fun MainScreen(
                 containerColor = Color.Transparent,
                 contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
                 bottomBar = {
-                    // BaseTunnel bottom navigation: Home, Stats, Tes Speed, Pengaturan (Log & Riwayat tabs removed).
+                    // BaseTunnel bottom navigation: Home, Stats, WA Admin, Pengaturan.
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                         bottomNavItems().forEachIndexed { index, item ->
                             NavigationBarItem(
@@ -293,6 +294,17 @@ fun MainScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.matchParentSize()
                     )
+                    // Dark gradient scrim over the bright blue poster: keeps every white
+                    // label, heading and status line clearly readable on top of it.
+                    Box(
+                        Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color(0x33000000), Color(0x55000000), Color(0x8C000000))
+                                )
+                            )
+                    )
                     when (selectedTab) {
                         1 -> StatsScreen(
                             isRunning = isRunning,
@@ -304,7 +316,7 @@ fun MainScreen(
                                 .padding(top = innerPadding.calculateTopPadding(), bottom = bottomBarHeight)
                         )
 
-                        2 -> SpeedTestScreen(
+                        2 -> WaAdminScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(top = innerPadding.calculateTopPadding(), bottom = bottomBarHeight)
@@ -359,7 +371,6 @@ fun MainScreen(
                                             mainViewModel = mainViewModel,
                                             selectedGuid = selectedGuid,
                                             locateTarget = uiState.locateTarget,
-                                            doubleColumnDisplay = doubleColumnDisplay,
                                             searchQuery = searchQuery,
                                             onSelectServer = { guid -> onAction(MainAction.SelectServer(guid)) },
                                             onEditServer = { guid, profile -> onAction(MainAction.EditServer(guid, profile)) },
@@ -436,13 +447,13 @@ fun MainScreen(
 
 }
 
-/** Bottom navigation model: Home, Stats, Tes Speed, Pengaturan. */
+/** Bottom navigation model: Home, Stats, WA Admin, Pengaturan. */
 private data class BottomNavItem(val iconRes: Int, val labelRes: Int, val settings: Boolean = false)
 
 private fun bottomNavItems(): List<BottomNavItem> = listOf(
     BottomNavItem(R.drawable.ic_home_24dp, R.string.title_home),
     BottomNavItem(R.drawable.ic_chart_24dp, R.string.title_stats),
-    BottomNavItem(R.drawable.ic_speed_24dp, R.string.title_speedtest),
+    BottomNavItem(R.drawable.ic_whatsapp_24dp, R.string.title_wa_admin),
     BottomNavItem(R.drawable.ic_settings_24dp, R.string.title_settings, settings = true),
 )
 

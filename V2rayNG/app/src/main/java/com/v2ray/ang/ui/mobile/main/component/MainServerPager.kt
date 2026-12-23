@@ -16,20 +16,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,8 +39,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,9 +49,7 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServersCache
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.moveItem
-import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.ReorderableGridItem
-import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
@@ -66,7 +57,6 @@ import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
-import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.math.abs
 
 internal data class ServerRowUiModel(
@@ -79,12 +69,12 @@ internal data class ServerRowUiModel(
     val subscriptionBadge: String,
 )
 
-// Card styling that mirrors the reference screenshot: rounded transparent cards with a
-// colored edge stripe, an accent protocol line and a vertical more (kebab) menu.
-private val GRID_CARD_CORNER_RADIUS = 14.dp
-private val GRID_CARD_STRIPE_WIDTH = 6.dp
+// Card styling for the dense 4-column config grid: compact rounded translucent cards
+// with a colored edge stripe and a tiny kebab menu.
+private val GRID_CARD_CORNER_RADIUS = 10.dp
+private val GRID_CARD_STRIPE_WIDTH = 4.dp
 private val CardAccentColor = Color(0xFFE57373) // coral red used for the active stripe
-private val CardStripeIdleColor = Color(0xFF9E9E9E) // neutral gray stripe for other cards
+private val CardStripeIdleColor = Color(0xFFB0BEC5) // neutral stripe for other cards
 
 internal data class ServerGroupUiState(
     val servers: List<ServersCache> = emptyList(),
@@ -152,7 +142,6 @@ fun GroupPagerPage(
     mainViewModel: MainViewModel,
     selectedGuid: String?,
     locateTarget: LocateTarget?,
-    doubleColumnDisplay: Boolean,
     searchQuery: String,
     onSelectServer: (String) -> Unit,
     onEditServer: (String, ProfileItem) -> Unit,
@@ -188,7 +177,6 @@ fun GroupPagerPage(
         selectedGuid = selectedGuid,
         locateTarget = groupLocateTarget,
         canReorder = canReorder,
-        doubleColumnDisplay = doubleColumnDisplay,
         actions = actions,
         onLocateHandled = { groupLocateTarget?.let { mainViewModel.onAction(MainAction.LocateHandled(it)) } },
         onMoveServer = { from, to ->
@@ -206,13 +194,17 @@ private class ServerRowActions(
     val remove: (String, String) -> Unit,
 )
 
+/**
+ * The config list: a dense 4-per-row grid of compact cards, with small text so long
+ * config names still fit. Drag-to-reorder is supported whenever the group is
+ * reorderable and no filter/search is active.
+ */
 @Composable
 private fun ServerListPage(
     rows: List<ServerRowUiModel>,
     selectedGuid: String?,
     locateTarget: LocateTarget?,
     canReorder: Boolean,
-    doubleColumnDisplay: Boolean,
     actions: ServerRowActions,
     onLocateHandled: () -> Unit,
     onMoveServer: (String, String) -> Unit,
@@ -222,117 +214,50 @@ private fun ServerListPage(
         if (from is String && to is String) onMoveServer(from, to)
     }
 
-    val listState = rememberLazyListState()
     val gridState = rememberLazyGridState()
-    if (doubleColumnDisplay) {
-        val reorderableGridState = if (canReorder) {
-            rememberReorderableLazyGridState(gridState) { from, to ->
-                move(from.key, to.key)
-            }
-        } else null
-
-        LocateTargetEffect(locateTarget, rows, gridState, onLocateHandled)
-
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            state = gridState,
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScrollbar(gridState),
-            contentPadding = contentPadding
-        ) {
-            itemsIndexed(items = rows, key = { _, item -> item.guid }) { _, row ->
-                val content: @Composable () -> Unit = {
-                    // Margins around each card reproduce the grid gaps of the reference photo.
-                    Box(Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
-                        ServerItemGridCard(
-                            row = row,
-                            isSelected = row.guid == selectedGuid,
-                            actions = actions
-                        )
-                    }
-                }
-                if (canReorder && reorderableGridState != null) {
-                    ReorderableItem(
-                        reorderableGridState,
-                        key = row.guid
-                    ) { isDragging ->
-                        ReorderableGridItem(
-                            scope = this,
-                            isDragging = isDragging
-                        ) { content() }
-                    }
-                } else {
-                    content()
-                }
-            }
+    val reorderableGridState = if (canReorder) {
+        rememberReorderableLazyGridState(gridState) { from, to ->
+            move(from.key, to.key)
         }
-    } else {
-        val reorderableState = if (canReorder) {
-            rememberReorderableLazyListState(listState) { from, to ->
-                move(from.key, to.key)
-            }
-        } else null
+    } else null
 
-        LocateTargetEffect(locateTarget, rows, listState, onLocateHandled)
+    LocateTargetEffect(locateTarget, rows, gridState, onLocateHandled)
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScrollbar(listState),
-            contentPadding = contentPadding
-        ) {
-            itemsIndexed(items = rows, key = { _, item -> item.guid }) { _, row ->
-                if (canReorder && reorderableState != null) {
-                    ReorderableItem(
-                        reorderableState,
-                        key = row.guid
-                    ) { isDragging ->
-                        val itemScope = this
-                        // ReorderableItem is a Box, so a bare divider would be drawn over the top of the
-                        // row (including the first one); the Column puts it below the row instead.
-                        Column {
-                            ReorderableListItem(
-                                scope = itemScope,
-                                isDragging = isDragging
-                            ) {
-                                ServerItemRow(
-                                    row = row,
-                                    isSelected = row.guid == selectedGuid,
-                                    actions = actions
-                                )
-                            }
-                            ItemDivider()
-                        }
-                    }
-                } else {
-                    ServerItemRow(
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(4),
+        state = gridState,
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScrollbar(gridState),
+        contentPadding = contentPadding,
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        itemsIndexed(items = rows, key = { _, item -> item.guid }) { _, row ->
+            val content: @Composable () -> Unit = {
+                // Tight 4dp gutters keep the 4-per-row grid dense.
+                Box(Modifier.padding(2.dp)) {
+                    ServerItemGridCard(
                         row = row,
                         isSelected = row.guid == selectedGuid,
                         actions = actions
                     )
-                    ItemDivider()
                 }
             }
+            if (canReorder && reorderableGridState != null) {
+                ReorderableItem(
+                    reorderableGridState,
+                    key = row.guid
+                ) { isDragging ->
+                    ReorderableGridItem(
+                        scope = this,
+                        isDragging = isDragging
+                    ) { content() }
+                }
+            } else {
+                content()
+            }
         }
-    }
-}
-
-@Composable
-private fun LocateTargetEffect(
-    target: LocateTarget?,
-    rows: List<ServerRowUiModel>,
-    state: LazyListState,
-    onHandled: () -> Unit,
-) {
-    if (target == null) return
-    LaunchedEffect(target, rows) {
-        val index = rows.indexOfFirst { it.guid == target.serverGuid }
-        if (index < 0) return@LaunchedEffect
-        val offset = if (index == 0) 0 else -state.layoutInfo.viewportSize.height / 3
-        state.scrollToItem(index, offset)
-        onHandled()
     }
 }
 
@@ -353,53 +278,26 @@ private fun LocateTargetEffect(
     }
 }
 
-@Composable
-private fun ServerItemRow(
-    row: ServerRowUiModel,
-    isSelected: Boolean,
-    actions: ServerRowActions
-) {
-    ServerListItem(
-        row = row,
-        isSelected = isSelected,
-        doubleColumnDisplay = false,
-        actions = actions
-    )
-}
-
 /**
- * Status of the last delay test, as a signal icon plus the green "Aktif" /
- * red "Timeout" chip from the BaseTunnel poster. Nothing is shown before a test ran.
+ * Compact status indicator: just the colored signal icon (green = alive,
+ * red = timeout). The delay value itself is shown under the name.
  */
 @Composable
 private fun ServerStatusChip(testDelayMillis: Long) {
     if (testDelayMillis == 0L) return
     val active = testDelayMillis > 0L
-    val chipColor = if (active) Color(0xFF22A45D) else colorPingRed
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(
-            painter = painterResource(R.drawable.ic_signal_bars_24dp),
-            contentDescription = null,
-            tint = chipColor,
-            modifier = Modifier.size(18.dp)
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = stringResource(if (active) R.string.config_status_active else R.string.config_status_timeout),
-            style = MaterialTheme.typography.labelSmall,
-            color = Color.White,
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(chipColor)
-                .padding(horizontal = 8.dp, vertical = 3.dp)
-        )
-    }
+    Icon(
+        painter = painterResource(R.drawable.ic_signal_bars_24dp),
+        contentDescription = null,
+        tint = if (active) Color(0xFF35D383) else colorPingRed,
+        modifier = Modifier.size(14.dp)
+    )
 }
 
 /**
- * Grid card version of a server entry, styled after the reference screenshot: a fully
- * transparent rounded card with a colored edge stripe on the left and a vertical more
- * (kebab) menu on the right. The selected card uses the accent stripe color.
+ * Compact grid card for the 4-per-row config grid: a translucent rounded card with a
+ * colored edge stripe, small text (so long config names still fit on two lines), the
+ * protocol line, the optional delay value and a tiny kebab menu on the right.
  */
 @Composable
 private fun ServerItemGridCard(
@@ -422,9 +320,9 @@ private fun ServerItemGridCard(
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(GRID_CARD_CORNER_RADIUS))
-            // Semi-transparent dark card so the bright text pops against the black
+            // Semi-transparent dark card so the bright text pops against the blue
             // artwork while the backdrop still shows through.
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.65f))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
             .clickable { actions.select(row.guid) }
             .semantics {
                 if (selectedStateDescription != null) {
@@ -432,7 +330,7 @@ private fun ServerItemGridCard(
                 }
             }
     ) {
-        // Colored edge stripe: accent when selected, neutral gray otherwise.
+        // Colored edge stripe: accent when selected, neutral otherwise.
         Box(
             Modifier
                 .width(GRID_CARD_STRIPE_WIDTH)
@@ -443,28 +341,40 @@ private fun ServerItemGridCard(
         Column(
             Modifier
                 .weight(1f)
-                .padding(start = 10.dp, end = 2.dp, top = 10.dp, bottom = 10.dp)
+                .padding(start = 8.dp, end = 2.dp, top = 8.dp, bottom = 8.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(row.remarks, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                ServerStatusChip(row.testDelayMillis)
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = row.remarks,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 if (row.subscriptionBadge.isNotBlank()) {
                     Box(
                         Modifier
-                            .size(24.dp)
+                            .size(14.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)), Alignment.Center
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
+                        Alignment.Center
                     ) {
-                        Text(row.subscriptionBadge.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text(
+                            row.subscriptionBadge.uppercase(),
+                            fontSize = 8.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
                     }
+                    Spacer(Modifier.width(4.dp))
+                }
+                ServerStatusChip(row.testDelayMillis)
+                if (row.testDelayMillis != 0L) {
+                    Spacer(Modifier.width(4.dp))
                 }
                 Text(
-                    row.statistics,
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = row.statistics,
+                    fontSize = 9.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -472,10 +382,10 @@ private fun ServerItemGridCard(
             }
             // The delay result only appears once a test has produced a value.
             if (testResult.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(3.dp))
                 Text(
-                    testResult,
-                    style = MaterialTheme.typography.bodySmall,
+                    text = testResult,
+                    fontSize = 9.sp,
                     color = if (row.testDelayMillis < 0L) colorPingRed else colorPing,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -483,107 +393,22 @@ private fun ServerItemGridCard(
             }
         }
 
-        // Vertical kebab menu on the right edge, as in the reference photo.
-        Box(contentAlignment = Alignment.Center) {
-            IconButton(onClick = { actions.more(row.guid, row.profile) }) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_more_vert_24dp),
-                    contentDescription = stringResource(R.string.acc_more)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ServerListItem(
-    row: ServerRowUiModel,
-    isSelected: Boolean,
-    doubleColumnDisplay: Boolean,
-    actions: ServerRowActions
-) {
-    val testResult = if (row.testDelayMillis == 0L) {
-        ""
-    } else {
-        stringResource(R.string.server_test_delay_value, row.testDelayMillis)
-    }
-    val selectedStateDescription = if (isSelected) {
-        stringResource(R.string.acc_selected_server)
-    } else {
-        null
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min)
-            .semantics {
-                if (selectedStateDescription != null) {
-                    stateDescription = selectedStateDescription
-                }
-            }
-            .clickable { actions.select(row.guid) }
-    ) {
+        // Tiny kebab menu on the right edge; the icon itself is the touch target.
         Box(
-            Modifier
-                .width(10.dp)
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .width(26.dp)
                 .fillMaxHeight()
         ) {
-            if (isSelected) {
-                Row {
-                    Spacer(Modifier.width(6.dp))
-                    Box(
-                        Modifier
-                            .width(4.dp)
-                            .fillMaxHeight()
-                            .padding(vertical = 10.dp)
-                            .background(MaterialTheme.colorScheme.primary)
-                    )
-                }
-            }
-        }
-
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(start = 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(row.remarks, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Paragraph), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                ServerStatusChip(row.testDelayMillis)
-                // Configs are fully admin-managed: no delete, no edit, no share buttons here.
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (row.subscriptionBadge.isNotBlank()) {
-                    Box(
-                        Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)), Alignment.Center
-                    ) {
-                        Text(row.subscriptionBadge.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-                Text(
-                    row.statistics,
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            // The delay result only appears once a test has produced a value.
-            if (testResult.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    testResult,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (row.testDelayMillis < 0L) colorPingRed else colorPing,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Icon(
+                painter = painterResource(R.drawable.ic_more_vert_24dp),
+                contentDescription = stringResource(R.string.acc_more),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { actions.more(row.guid, row.profile) }
+            )
         }
     }
 }
