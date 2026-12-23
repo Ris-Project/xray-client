@@ -1,4 +1,4 @@
-name: Build V2RayRiswanTSM APK
+name: Build BaseTunnel APK
 
 on:
   workflow_dispatch:

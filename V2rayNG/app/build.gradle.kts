@@ -23,8 +23,8 @@ android {
         applicationId = "com.v2ray.ang"
         minSdk = 24
         targetSdk = 37
-        versionCode = 774
-        versionName = "2.7.1"
+        versionCode = 775
+        versionName = "2.7.2"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {
@@ -72,6 +72,9 @@ android {
     sourceSets {
         getByName("main") {
             jniLibs.directories.add("libs")
+            // Admin config files bundled into the APK (assets/admin/*.txt), generated from
+            // the repository's configs/ folder by the syncAdminConfigAssets task below.
+            assets.directories.add(layout.buildDirectory.dir("generated/adminAssets"))
         }
     }
 
@@ -122,6 +125,19 @@ android {
         }
     }
 
+}
+
+// Copies the admin config files (configs/gratis*.txt) into the APK assets so the built-in
+// admin subscriptions can fall back to the bundled copy when GitHub is unreachable
+// (fresh install / app update, before the tunnel ever ran). See AdminBundledAssets.
+val syncAdminConfigAssets = tasks.register<Copy>("syncAdminConfigAssets") {
+    from(rootProject.file("../configs")) {
+        include("gratisv2ray.txt", "gratisssh.txt", "gratispayload.txt", "gratisproxy.txt")
+    }
+    into(layout.buildDirectory.dir("generated/adminAssets/admin"))
+}
+tasks.matching { it.name == "preBuild" }.configureEach {
+    dependsOn(syncAdminConfigAssets)
 }
 
 kotlin {

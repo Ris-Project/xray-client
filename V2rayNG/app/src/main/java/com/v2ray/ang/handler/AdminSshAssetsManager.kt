@@ -33,7 +33,9 @@ object AdminSshAssetsManager {
         if (last > 0L && (now - last) < AppConfig.ADMIN_SUB_FORCE_UPDATE_THROTTLE_MS) return
 
         val proxy = fetchText(AppConfig.ADMIN_SSH_PROXY_URL)
+            ?: AdminBundledAssets.sshAssetText(AppConfig.ADMIN_SSH_PROXY_URL)
         val payload = fetchText(AppConfig.ADMIN_SSH_PAYLOAD_URL)
+            ?: AdminBundledAssets.sshAssetText(AppConfig.ADMIN_SSH_PAYLOAD_URL)
         if (proxy != null) {
             MmkvManager.encodeSettings(AppConfig.CACHE_SSH_PROXY_TEXT, proxy)
         }

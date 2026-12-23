@@ -24,7 +24,7 @@ import java.io.File
  */
 object AppUpdateInstaller {
 
-    private const val APK_NAME = "V2RayRiswanTSM-update.apk"
+    private const val APK_NAME = "BaseTunnel-update.apk"
 
     /**
      * Downloads [downloadUrl] in background and opens the system installer.

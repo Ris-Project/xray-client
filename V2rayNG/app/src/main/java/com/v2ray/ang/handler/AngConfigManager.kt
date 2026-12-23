@@ -566,7 +566,16 @@ object AngConfigManager {
                 }
             }
             if (configText.isEmpty()) {
-                return SubscriptionUpdateResult(failureCount = 1)
+                // Network unreachable (common right after installing, before the tunnel ever
+                // ran): fall back to the admin config bundled in this APK, so the built-in
+                // lists still refresh to the shipped set instead of keeping stale caches
+                // (e.g. the old CONTOH SSH examples) until GitHub becomes reachable.
+                val bundled = AdminBundledAssets.subscriptionText(it.guid)
+                if (bundled.isNullOrBlank()) {
+                    return SubscriptionUpdateResult(failureCount = 1)
+                }
+                configText = bundled
+                LogUtil.i(AppConfig.TAG, "Update subscription: network failed, using bundled admin config for ${it.subscription.remarks}")
             }
 
             val count = parseConfigViaSub(configText, it.guid, false)
