@@ -92,6 +92,8 @@ object CoreServiceManager {
     private var sessionDownlink = 0L
     private var pendingNotificationUplink = 0L
     private var pendingNotificationDownlink = 0L
+    private var pendingDirectUplink = 0L
+    private var pendingDirectDownlink = 0L
 
     var serviceControl: SoftReference<ServiceControl>? = null
         set(value) {
@@ -367,11 +369,17 @@ object CoreServiceManager {
     fun queryAllOutboundTrafficStats(): List<OutboundTrafficStat> = synchronized(statsLock) {
         val up = pendingNotificationUplink
         val down = pendingNotificationDownlink
+        val directUp = pendingDirectUplink
+        val directDown = pendingDirectDownlink
         pendingNotificationUplink = 0L
         pendingNotificationDownlink = 0L
+        pendingDirectUplink = 0L
+        pendingDirectDownlink = 0L
         listOf(
             OutboundTrafficStat(tag = AppConfig.TAG_PROXY, direction = AppConfig.UPLINK, value = up),
             OutboundTrafficStat(tag = AppConfig.TAG_PROXY, direction = AppConfig.DOWNLINK, value = down),
+            OutboundTrafficStat(tag = AppConfig.TAG_DIRECT, direction = AppConfig.UPLINK, value = directUp),
+            OutboundTrafficStat(tag = AppConfig.TAG_DIRECT, direction = AppConfig.DOWNLINK, value = directDown),
         )
     }
 
@@ -389,6 +397,8 @@ object CoreServiceManager {
             sessionDownlink = 0L
             pendingNotificationUplink = 0L
             pendingNotificationDownlink = 0L
+            pendingDirectUplink = 0L
+            pendingDirectDownlink = 0L
             MmkvManager.encodeSettings(AppConfig.CACHE_STAT_SESSION_START, System.currentTimeMillis())
             writeStatsSnapshot(0L, 0L, 0L, 0L)
             statsRecorderJob = CoroutineScope(Dispatchers.IO).launch {
@@ -415,6 +425,8 @@ object CoreServiceManager {
             coreTotalDownlink = 0L
             pendingNotificationUplink = 0L
             pendingNotificationDownlink = 0L
+            pendingDirectUplink = 0L
+            pendingDirectDownlink = 0L
             writeStatsSnapshot(0L, 0L, 0L, 0L)
         }
     }
@@ -433,15 +445,39 @@ object CoreServiceManager {
                 if (!coreController.isRunning) {
                     return
                 }
+                // Session totals mirror the SSH counters (all bytes through the tunnel), so
+                // every outbound counts except the blackhole "block" outbound. Counting only
+                // the "proxy" tag would drop direct/balancer traffic from the Stats tab.
+                // The notification keeps its proxy/direct split via separate accumulators.
                 coreController.queryAllOutboundTrafficStats().split(';').forEach { entry ->
                     if (entry.isBlank()) return@forEach
                     val parts = entry.split(',', limit = 3)
                     if (parts.size != 3) return@forEach
                     val value = parts[2].toLongOrNull() ?: return@forEach
-                    if (parts[0] == AppConfig.TAG_PROXY) {
-                        when (parts[1]) {
-                            AppConfig.UPLINK -> coreTotalUplink += value
-                            AppConfig.DOWNLINK -> coreTotalDownlink += value
+                    if (parts[0] == AppConfig.TAG_BLOCKED) return@forEach
+                    when (parts[0]) {
+                        AppConfig.TAG_DIRECT -> when (parts[1]) {
+                            AppConfig.UPLINK -> {
+                                coreTotalUplink += value
+                                pendingDirectUplink += value
+                            }
+
+                            AppConfig.DOWNLINK -> {
+                                coreTotalDownlink += value
+                                pendingDirectDownlink += value
+                            }
+                        }
+
+                        else -> when (parts[1]) {
+                            AppConfig.UPLINK -> {
+                                coreTotalUplink += value
+                                pendingNotificationUplink += value
+                            }
+
+                            AppConfig.DOWNLINK -> {
+                                coreTotalDownlink += value
+                                pendingNotificationDownlink += value
+                            }
                         }
                     }
                 }

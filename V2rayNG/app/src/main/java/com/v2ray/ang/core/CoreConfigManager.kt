@@ -100,29 +100,18 @@ object CoreConfigManager {
 
         val json = JsonUtil.parseString(raw)?.takeIf { it.isJsonObject }?.asJsonObject ?: return result
 
-        // Inject or remove traffic statistics configuration based on user preference
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) == true) {
-            if (!json.has("stats")) {
-                json.add("stats", JsonObject())
-            }
-            if (!json.has("policy")) {
-                val policyObj = JsonObject()
-                val systemObj = JsonObject()
-                systemObj.addProperty("statsOutboundUplink", true)
-                systemObj.addProperty("statsOutboundDownlink", true)
-                policyObj.add("system", systemObj)
-                json.add("policy", policyObj)
-            }
-        } else {
-            json.remove("stats")
-            // Keep user-defined policy levels, only strip the stats-related system block
-            json.get("policy")?.takeIf { it.isJsonObject }?.asJsonObject?.let { policy ->
-                policy.remove("system")
-                if (policy.entrySet().isEmpty()) {
-                    json.remove("policy")
-                }
-            }
+        // Traffic statistics are always injected: the Stats tab ("Sesi Saat Ini") and the
+        // notification ticker read the core counters, and the SSH mode counts bytes itself
+        // so the stats toggle must never make V2Ray session traffic show 0 B.
+        if (!json.has("stats")) {
+            json.add("stats", JsonObject())
         }
+        val policyObj = json.get("policy")?.takeIf { it.isJsonObject }?.asJsonObject
+            ?: JsonObject().also { json.add("policy", it) }
+        val systemObj = policyObj.get("system")?.takeIf { it.isJsonObject }?.asJsonObject
+            ?: JsonObject().also { policyObj.add("system", it) }
+        systemObj.addProperty("statsOutboundUplink", true)
+        systemObj.addProperty("statsOutboundDownlink", true)
 
         if (!needTun()) {
             return JsonUtil.toJsonPretty(json)?.let { ConfigResult(true, configContext.guid, it) } ?: result
@@ -231,7 +220,9 @@ object CoreConfigManager {
         }
 
         applyObservability(v2rayConfig, balancerStrategies)
-        applySpeedDisabled(v2rayConfig)
+        // NOTE: stats/policy.system stay in the config on purpose: the Stats tab
+        // ("Sesi Saat Ini") and the notification ticker need the core counters, and
+        // PREF_SPEED_ENABLED only decides whether the speed notification is shown.
         resolveOutboundDomainsToHosts(v2rayConfig)
 
         return v2rayConfig
@@ -732,20 +723,7 @@ object CoreConfigManager {
         }
     }
 
-    /**
-     * Remove speed-test runtime sections when the feature is disabled.
-     */
-    private fun applySpeedDisabled(v2rayConfig: V2rayConfig) {
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) != true) {
-            v2rayConfig.stats = null
-            v2rayConfig.policy?.system = null
-        }
-    }
-
     /*
-    /**
-     * Configure DNS servers, hosts, and DNS routing rules.
-     */
     private fun configureDns(
         v2rayConfig: V2rayConfig,
         policyGroupBalancerTags: Map<String, String>,

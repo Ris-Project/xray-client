@@ -226,7 +226,7 @@ fun MainScreen(
                 containerColor = Color.Transparent,
                 contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
                 bottomBar = {
-                    // BaseTunnel bottom navigation: Home, Stats, Riwayat, Pengaturan.
+                    // BaseTunnel bottom navigation: Home, Stats, Riwayat, Pengaturan (Log tab removed).
                     NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
                         bottomNavItems().forEachIndexed { index, item ->
                             NavigationBarItem(
@@ -305,12 +305,6 @@ fun MainScreen(
                         )
 
                         2 -> RiwayatScreen(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(top = innerPadding.calculateTopPadding(), bottom = bottomBarHeight)
-                        )
-
-                        3 -> LogScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(top = innerPadding.calculateTopPadding(), bottom = bottomBarHeight)
@@ -442,14 +436,13 @@ fun MainScreen(
 
 }
 
-/** Bottom navigation model: Home, Stats, Riwayat, Log, Pengaturan. */
+/** Bottom navigation model: Home, Stats, Riwayat, Pengaturan. */
 private data class BottomNavItem(val iconRes: Int, val labelRes: Int, val settings: Boolean = false)
 
 private fun bottomNavItems(): List<BottomNavItem> = listOf(
     BottomNavItem(R.drawable.ic_home_24dp, R.string.title_home),
     BottomNavItem(R.drawable.ic_chart_24dp, R.string.title_stats),
     BottomNavItem(R.drawable.ic_history_24dp, R.string.title_history),
-    BottomNavItem(R.drawable.ic_terminal_24dp, R.string.title_log),
     BottomNavItem(R.drawable.ic_settings_24dp, R.string.title_settings, settings = true),
 )
 
