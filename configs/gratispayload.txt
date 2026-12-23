@@ -6,9 +6,9 @@
 # memakai file ini, jadi tiap config bisa punya payload berbeda-beda.
 #
 # Payload global di bawah garis penutup adalah payload ganda yang konek
-# (sama dengan contoh "XL Edukasi Konek (Bug CF)" di gratisssh.txt): request
-# bug edu.ruangguru.com dulu, lalu PATCH upgrade websocket ke host SSH,
-# dengan [split] di tengah. Aplikasi membuang jawaban web di antaranya
+# (sama dengan contoh "XL Edukasi Konek" di gratisssh.txt): request bug
+# edu.ruangguru.com dulu, lalu PATCH upgrade websocket ke host SSH, dengan
+# [split] di tengah. Aplikasi membuang jawaban web di antaranya
 # (301/400/403) dan membuka tunnel di jawaban 101/2xx yang pertama, jadi
 # tahap [split] terakhir tidak dikirim kalau tunnel sudah terbuka.
 #
@@ -20,11 +20,13 @@
 #   [proxy]     = host proxy yang aktif (mis. 104.18.106.64)
 #   [proxyport] = port proxy yang aktif (mis. 80)
 #   [ua]        = user-agent Chrome Android
-#   [crlf]      = \r\n   |   [cr] = \r   |   [lf] = \n
+#   [crlf]      = CRLF | [cr] = CR | [lf] = LF
 #   [split]     = payload dikirim dua tahap (jeda dulu, baru lanjut)
 #   [ssl]       = paksa koneksi TLS/SSL (mode SSL/TLS ala HTTP Custom); tanpa
 #                 marker ini, port 443 otomatis TLS dan port 80 tetap HTTP biasa
 #
+# PENTING: placeholder host WAJIB ditulis lengkap dengan kurung buka dan
+# tutup: [host] . Tanpa kurung buka, host tidak diganti dan koneksi gagal.
 # Baris yang diawali tanda '#' adalah komentar dan diabaikan aplikasi.
 # ------------------------------------------------------------------
 HEAD / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf]

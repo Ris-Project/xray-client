@@ -7,19 +7,19 @@
 #      tanpa proxy:
 #        HOST:PORT@USER:PASSWORD#Nama | payload
 #      Contoh:
-#        sgg1.seni-sanggar.my.id:80@cutee:123#Nama | GET / HTTP/1.1[crlf]Host: bug.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==[crlf]Sec-WebSocket-Version: 13[crlf][crlf]
+#        sgg1.seni-sanggar.my.id:80@cutee:123#Nama | GET / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==[crlf]Sec-WebSocket-Version: 13[crlf][crlf]
 #
 #   2. Lewat bug/proxy: tambahkan segmen proxy di akhir.
 #        HOST:PORT@USER:PASSWORD#Nama | payload | proxy
 #      Payload boleh berisi BANYAK request sekaligus (request bug dulu,
-#      baru request upgrade websocket) lengkap dengan [split]. Aplikasi
-#      membuang jawaban web di antaranya (301/400/403) dan membuka tunnel
-#      di jawaban 101/2xx yang pertama, jadi payload ganda seperti punya
-#      HTTP Custom/Injector sekarang aman dipakai.
+#      baru request upgrade websocket) lengkap dengan [split].
+#      Aplikasi membuang jawaban web di antaranya (301/400/403) dan membuka
+#      tunnel di jawaban 101/2xx yang pertama, jadi payload ganda seperti
+#      punya HTTP Custom/Injector sekarang aman dipakai.
 #      Contoh (payload ganda + proxy CF, ini yang konek):
-#        sgg1.seni-sanggar.my.id:80@cutee:123#XL Edukasi Konek (Bug CF) | HEAD / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf] | 104.18.106.64:80
+#        sgg1.seni-sanggar.my.id:443@cutee:123#XL Edukasi Konek | HEAD / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf] | 104.18.106.64:80
 #      Kalau edge/proxy menjawab seperti web biasa dan tidak pernah
-#      upgrade, aplikasi otomatis mencoba langsung ke host SSH.
+#      upgrade, aplikasi otomatis mencoba bug global, lalu langsung ke host SSH.
 #
 #   3. Pakai payload/proxy global (gratispayload.txt + gratisproxy.txt):
 #        HOST:PORT@USER:PASSWORD
@@ -32,7 +32,8 @@
 # - Bagian payload boleh dikosongkan biar pakai payload global, tapi kalau
 #   mau isi proxy saja tulis:  akun#Nama | | proxy
 # - Placeholder payload yang didukung (diganti otomatis saat konek):
-#   [host]=host akun SSH, [port], [user], [pass], [proxy], [proxyport],
+#   [host] = host akun SSH (WAJIB lengkap dengan kurung buka),
+#   [port], [user], [pass], [proxy], [proxyport],
 #   [ua], [crlf], [cr], [lf], dan [split] (payload dikirim dua tahap;
 #   tahap berikutnya tidak dikirim kalau tunnel sudah terbuka).
 # - Mode SSL/TLS ala HTTP Custom: bug/proxy di port 443 otomatis TLS dulu
