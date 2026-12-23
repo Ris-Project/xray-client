@@ -266,7 +266,8 @@ object SshTunnelManager {
                     if (currentSession === session) currentSession = null
                 }
             } catch (e: Exception) {
-                val detail = "${e.javaClass.simpleName}: ${e.message?.takeUnless { it.isBlank() } ?: "no details"}"
+                val raw = "${e.javaClass.simpleName}: ${e.message?.takeUnless { it.isBlank() } ?: "no details"}"
+                val detail = describeSshFailure(e, raw)
                 if (firstAttempt && generation == supervisorGeneration && firstConnect.count > 0L) {
                     firstConnectError = "$detail (${profile.server}:${profile.serverPort})"
                     firstConnect.countDown()
@@ -286,6 +287,38 @@ object SshTunnelManager {
                 } catch (_: InterruptedException) {
                 }
             }
+        }
+    }
+
+    /**
+     * Turns the low-level JSch/socket exception into one clear Indonesian sentence that
+     * says WHAT is broken and WHO fixes it, with the raw exception kept in brackets as
+     * the technical detail (also still logged verbatim). This is the text the red popup
+     * on a failed start shows, so "JSchException: Auth fail for methods ..." becomes an
+     * instruction the admin can act on instead of library jargon.
+     */
+    private fun describeSshFailure(e: Exception, raw: String): String {
+        val msg = (e.message ?: "").lowercase()
+        return when {
+            // JSch: "Auth fail for methods 'publickey,password'" - the handshake reached
+            // the real server, so the tunnel works but the account is rejected.
+            e is com.jcraft.jsch.JSchException && msg.contains("auth fail") ->
+                "Akun SSH ditolak server: username/password salah atau akun sudah expired/dihapus. " +
+                        "Tunnel berfungsi - admin perlu memperbarui akun SSH asli di file config " +
+                        "(configs/gratisssh.txt). Detail: $raw"
+            e is com.jcraft.jsch.JSchException && (msg.contains("timeout") || msg.contains("session is down")) ->
+                "Server SSH tidak merespons (timeout): bug/proxy diblok carrier atau server SSH mati. Detail: $raw"
+            msg.contains("auth fail") ->
+                "Login SSH gagal (auth ditolak server): cek username/password akun. Detail: $raw"
+            msg.contains("connection refused") ->
+                "Server SSH menolak koneksi: port salah atau service SSH/edge di server mati. Detail: $raw"
+            msg.contains("connection reset") || msg.contains("socket closed") ->
+                "Koneksi diputus saat handshake: bug/payload tidak lagi membuka tunnel di server ini. Detail: $raw"
+            msg.contains("unknownhost") || msg.contains("unable to resolve") || msg.contains("hostname") ->
+                "Hostname SSH tidak ditemukan (DNS gagal): periksa host akun di file config. Detail: $raw"
+            msg.contains("broken pipe") || msg.contains("eofexception") ->
+                "Tunnel tertutup sebelum login selesai: edge/bug menutup koneksi. Detail: $raw"
+            else -> raw
         }
     }
 
