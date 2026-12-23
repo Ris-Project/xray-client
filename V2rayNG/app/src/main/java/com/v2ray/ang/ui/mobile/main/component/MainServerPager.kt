@@ -70,9 +70,10 @@ internal data class ServerRowUiModel(
 )
 
 // Card styling for the dense 4-column config grid: compact rounded translucent cards
-// with a colored edge stripe and a tiny kebab menu.
-private val GRID_CARD_CORNER_RADIUS = 10.dp
-private val GRID_CARD_STRIPE_WIDTH = 4.dp
+// with a colored edge stripe and a tiny kebab menu. Text is intentionally very
+// small so long config names still read cleanly.
+private val GRID_CARD_CORNER_RADIUS = 8.dp
+private val GRID_CARD_STRIPE_WIDTH = 3.dp
 private val CardAccentColor = Color(0xFFE57373) // coral red used for the active stripe
 private val CardStripeIdleColor = Color(0xFFB0BEC5) // neutral stripe for other cards
 
@@ -290,7 +291,7 @@ private fun ServerStatusChip(testDelayMillis: Long) {
         painter = painterResource(R.drawable.ic_signal_bars_24dp),
         contentDescription = null,
         tint = if (active) Color(0xFF35D383) else colorPingRed,
-        modifier = Modifier.size(14.dp)
+        modifier = Modifier.size(12.dp)
     )
 }
 
@@ -320,7 +321,7 @@ private fun ServerItemGridCard(
             .fillMaxWidth()
             .height(IntrinsicSize.Min)
             .clip(RoundedCornerShape(GRID_CARD_CORNER_RADIUS))
-            // Semi-transparent dark card so the bright text pops against the blue
+            // Semi-transparent dark card so the bright text pops against the colorful
             // artwork while the backdrop still shows through.
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
             .clickable { actions.select(row.guid) }
@@ -341,13 +342,14 @@ private fun ServerItemGridCard(
         Column(
             Modifier
                 .weight(1f)
-                .padding(start = 8.dp, end = 2.dp, top = 8.dp, bottom = 8.dp)
+                .padding(start = 6.dp, end = 2.dp, top = 6.dp, bottom = 6.dp)
         ) {
             Text(
                 text = row.remarks,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.height(4.dp))
@@ -355,14 +357,14 @@ private fun ServerItemGridCard(
                 if (row.subscriptionBadge.isNotBlank()) {
                     Box(
                         Modifier
-                            .size(14.dp)
+                            .size(12.dp)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                         Alignment.Center
                     ) {
                         Text(
                             row.subscriptionBadge.uppercase(),
-                            fontSize = 8.sp,
+                            fontSize = 7.sp,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -374,7 +376,7 @@ private fun ServerItemGridCard(
                 }
                 Text(
                     text = row.statistics,
-                    fontSize = 9.sp,
+                    fontSize = 8.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -385,7 +387,7 @@ private fun ServerItemGridCard(
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = testResult,
-                    fontSize = 9.sp,
+                    fontSize = 8.sp,
                     color = if (row.testDelayMillis < 0L) colorPingRed else colorPing,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -397,7 +399,7 @@ private fun ServerItemGridCard(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .width(26.dp)
+                .width(22.dp)
                 .fillMaxHeight()
         ) {
             Icon(
@@ -405,8 +407,8 @@ private fun ServerItemGridCard(
                 contentDescription = stringResource(R.string.acc_more),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .size(20.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(16.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable { actions.more(row.guid, row.profile) }
             )
         }

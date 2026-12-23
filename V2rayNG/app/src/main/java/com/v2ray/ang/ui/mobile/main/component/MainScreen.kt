@@ -44,6 +44,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -294,14 +296,15 @@ fun MainScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.matchParentSize()
                     )
-                    // Dark gradient scrim over the bright blue poster: keeps every white
-                    // label, heading and status line clearly readable on top of it.
+                    // Dark gradient scrim over the colorful artwork: keeps every white
+                    // label, heading and status line clearly readable on top of it while
+                    // still letting the vibrant wallpaper colors show through.
                     Box(
                         Modifier
                             .matchParentSize()
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color(0x33000000), Color(0x55000000), Color(0x8C000000))
+                                    listOf(Color(0x1A000000), Color(0x33000000), Color(0x59000000))
                                 )
                             )
                     )
@@ -478,25 +481,55 @@ private fun BrandBanner(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Wide brand banner artwork: long horizontally, short vertically, with the
+        // app branding overlaid on the glowing tunnel art.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(112.dp)
+                .clip(RoundedCornerShape(14.dp))
+        ) {
             Image(
-                painter = painterResource(R.drawable.brand_logo),
+                painter = painterResource(R.drawable.brand_banner),
                 contentDescription = null,
-                modifier = Modifier.size(42.dp)
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
             )
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text(
-                    text = stringResource(R.string.app_name),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+            // Left-side scrim so the brand text stays readable over the bright art.
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0x66000000), Color(0x1F000000), Color(0x00000000))
+                        )
+                    )
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(horizontal = 14.dp)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.brand_logo),
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp)
                 )
-                Text(
-                    text = stringResource(R.string.brand_tagline),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = stringResource(R.string.brand_tagline),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xE6FFFFFF)
+                    )
+                }
             }
         }
         Row(
