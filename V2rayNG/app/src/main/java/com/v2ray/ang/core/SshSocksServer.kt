@@ -59,6 +59,11 @@ class SshSocksServer(
         Thread(r, "ssh-socks-conn-${connectionIds.incrementAndGet()}").apply { isDaemon = true }
     }
 
+    /** Bounded workers for DNS-over-SSH fallback queries (no per-channel timeout in JSch). */
+    private val dnsResolveExecutor = Executors.newCachedThreadPool { r ->
+        Thread(r, "ssh-socks-dnsres").apply { isDaemon = true }
+    }
+
     val isBound: Boolean
         get() = !isStopped.get() && serverSocket.isBound && !serverSocket.isClosed
 
@@ -98,6 +103,7 @@ class SshSocksServer(
         activeResources.clear()
         acceptExecutor.shutdownNow()
         connectionExecutor.shutdownNow()
+        dnsResolveExecutor.shutdownNow()
         LogUtil.i(AppConfig.TAG, "SshSocksServer: closed")
     }
 
@@ -353,18 +359,27 @@ class SshSocksServer(
             channel = openDirectChannel(DNS_FALLBACK_RESOLVER, DNS_PORT) ?: return null
             val output = channel.getOutputStream()
             val input = channel.getInputStream()
-            channel.soTimeout = DNS_QUERY_TIMEOUT_MS.toInt()
-            output.write(query.size.let { size ->
-                byteArrayOf(((size shr 8) and 0xFF).toByte(), (size and 0xFF).toByte())
-            })
-            output.write(query)
-            output.flush()
+            // JSch has no per-channel read timeout; bound the whole query with a worker
+            // future instead (same pattern as UdpRelay.dnsOverSsh), so a stalled
+            // resolver channel can never wedge a SOCKS handler thread.
+            val worker = dnsResolveExecutor.submit(java.util.concurrent.Callable {
+                output.write(query.size.let { size ->
+                    byteArrayOf(((size shr 8) and 0xFF).toByte(), (size and 0xFF).toByte())
+                })
+                output.write(query)
+                output.flush()
 
-            val header = readFully(input, 2) ?: return null
-            val responseLen = ((header[0].toInt() and 0xFF) shl 8) or (header[1].toInt() and 0xFF)
-            if (responseLen <= 0 || responseLen > MAX_DNS_RESPONSE_BYTES) return null
-            val response = readFully(input, responseLen) ?: return null
-            parseFirstARecord(response, host)
+                val header = readFully(input, 2) ?: return@Callable null
+                val responseLen = ((header[0].toInt() and 0xFF) shl 8) or (header[1].toInt() and 0xFF)
+                if (responseLen <= 0 || responseLen > MAX_DNS_RESPONSE_BYTES) return@Callable null
+                val response = readFully(input, responseLen) ?: return@Callable null
+                parseFirstARecord(response, host)
+            })
+            try {
+                worker.get(DNS_QUERY_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            } catch (_: Exception) {
+                null
+            }
         } catch (e: Exception) {
             LogUtil.d(AppConfig.TAG, "SshSocksServer: DNS-over-SSH failed for $host: ${e.message}")
             null
