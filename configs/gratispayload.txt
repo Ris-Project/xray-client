@@ -5,7 +5,12 @@
 # payload khusus (format "akun#Nama | payload | proxy" di gratisssh.txt) tidak
 # memakai file ini, jadi tiap config bisa punya payload berbeda-beda.
 #
-# Contoh (ganti BUG.COM dengan bug yang aktif):
+# Saat ini SEMUA config di gratisssh.txt sudah punya payload khusus sendiri,
+# jadi tidak ada payload global yang aktif di file ini (semua baris di sini
+# hanya penjelasan format). Kalau mau mengaktifkan payload global lagi,
+# tulis satu baris payload di bawah garis penutup.
+#
+# Contoh format payload (ganti BUG.COM dengan bug yang aktif):
 #   GET wss://BUG.COM/ HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf]
 #
 # Placeholder yang didukung (diganti otomatis oleh aplikasi):
@@ -19,10 +24,5 @@
 #   [crlf]      = \r\n   |   [cr] = \r   |   [lf] = \n
 #   [split]     = payload dikirim dua tahap (jeda dulu, baru lanjut)
 #
-# Tips: pakai [host] supaya satu payload global dipakai untuk semua akun SSH
-# yang tidak punya payload sendiri, contoh:
-#   GET wss://BUG.COM/ HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf]
-#
 # Baris yang diawali tanda '#' adalah komentar dan diabaikan aplikasi.
 # ------------------------------------------------------------------
-GET wss://BUG.COM/ HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf]
