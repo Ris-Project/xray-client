@@ -74,7 +74,7 @@ android {
             jniLibs.directories.add("libs")
             // Admin config files bundled into the APK (assets/admin/*.txt), generated from
             // the repository's configs/ folder by the syncAdminConfigAssets task below.
-            assets.directories.add(layout.buildDirectory.dir("generated/adminAssets"))
+            assets.directories.add("build/generated/adminAssets")
         }
     }
 
