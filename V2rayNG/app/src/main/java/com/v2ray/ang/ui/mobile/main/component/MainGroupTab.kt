@@ -64,9 +64,9 @@ private val SELECTED_TAB_MARGIN = 12.dp
 // Mockup-style segmented control colors: solid blue gradient for the selected pill,
 // transparent tab with soft white text otherwise, all on a dark navy rounded bar.
 private val SegBarColor = Color(0xFF07123A).copy(alpha = 0.62f)
-private val SegBarBorder = Color(0x992F6FEF)
+private val SegBarBorder = Color(0xB32F9BF0)
 private val SegSelectedGradient = Brush.horizontalGradient(listOf(Color(0xFF1565C0), Color(0xFF2196F3)))
-private val SegIdleText = Color(0xCCFFFFFF)
+private val SegIdleText = Color.White
 
 /**
  * Subscription group tabs: a floating rounded bar whose selected tab is a tinted pill and whose
@@ -236,15 +236,16 @@ private fun GroupTabItem(
                 modifier = Modifier
                     .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
                     .clip(CircleShape)
-                    // Selected: white badge with dark number; idle: dim badge.
-                    .background(if (selected) Color.White else Color(0x33FFFFFF))
+                    // Both badges are white circles with a dark number, like the mockup.
+                    .background(Color.White)
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = count.toString(),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
-                    color = if (selected) Color(0xFF0D47A1) else Color.White,
+                    fontWeight = FontWeight.Bold,
+                    color = if (selected) Color(0xFF1565C0) else Color(0xFF0A1533),
                     maxLines = 1
                 )
             }

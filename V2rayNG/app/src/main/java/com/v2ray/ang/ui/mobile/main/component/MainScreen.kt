@@ -305,9 +305,16 @@ fun MainScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xF2061027))
+                            .background(Color(0xE60A1533))
                             .navigationBarsPadding()
                     ) {
+                        // Thin glowing top edge, like the mockup's floating bar.
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(Color(0x662F9BF0))
+                        )
                         Row(modifier = Modifier.fillMaxWidth().height(60.dp)) {
                             bottomNavItems().forEachIndexed { index, item ->
                                 val selected = selectedTab == index
@@ -337,13 +344,13 @@ fun MainScreen(
                                                 painter = painterResource(item.iconRes),
                                                 contentDescription = stringResource(item.labelRes),
                                                 tint = if (selected) AccentBlueBright else Color.White,
-                                                modifier = Modifier.size(22.dp)
+                                                modifier = Modifier.size(24.dp)
                                             )
                                             Spacer(Modifier.height(2.dp))
                                             Text(
                                                 text = stringResource(item.labelRes),
                                                 style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                                                 color = if (selected) AccentBlueBright else Color.White
                                             )
                                         }
@@ -351,8 +358,8 @@ fun MainScreen(
                                     // Small underline indicator under the active tab.
                                     Box(
                                         modifier = Modifier
-                                            .padding(bottom = 4.dp)
-                                            .width(36.dp)
+                                            .padding(bottom = 3.dp)
+                                            .width(40.dp)
                                             .height(3.dp)
                                             .background(
                                                 if (selected) AccentBlueBright else Color.Transparent,
@@ -632,7 +639,7 @@ private fun SectionHeader(
 private val AccentBlue = Color(0xFF2F6FEF)
 private val AccentBlueBright = Color(0xFF1E88E5)
 private val AccentCyan = Color(0xFF4FC3F7)
-private val AccentGreen = Color(0xFF35D383)
+private val AccentGreen = Color(0xFF3DDC78)
 private val AccentRed = Color(0xFFE53935)
 
 @Composable
@@ -646,19 +653,19 @@ private fun HomeHeaderCard(
             .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            // Rounded-square logo tile with a glowing border, like the mockup.
+            // Rounded-square logo tile with a bright glowing border, like the mockup.
             Box(
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(56.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xFF07123A).copy(alpha = 0.85f))
-                    .border(1.5.dp, AccentBlue.copy(alpha = 0.9f), RoundedCornerShape(16.dp)),
+                    .background(Color(0xFF0A1B4D).copy(alpha = 0.85f))
+                    .border(2.dp, Color(0xFF2F9BF0), RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
                     painter = painterResource(R.drawable.brand_logo_mono),
                     contentDescription = null,
-                    modifier = Modifier.size(46.dp)
+                    modifier = Modifier.size(48.dp)
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -672,39 +679,56 @@ private fun HomeHeaderCard(
                 Text(
                     text = stringResource(R.string.brand_tagline),
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xB3FFFFFF)
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xDEFFFFFF)
                 )
             }
         }
         Row(
-            modifier = Modifier.padding(top = 2.dp),
+            modifier = Modifier.padding(top = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TextButton(onClick = onDonate) {
+            // Compact clickable chips, no TextButton padding, like the poster.
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onDonate)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_donate_24dp),
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(15.dp),
                     tint = Color.White
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(5.dp))
                 Text(
                     stringResource(R.string.brand_donate_button),
                     style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
             }
-            TextButton(onClick = onJoinChannel) {
+            Spacer(Modifier.width(10.dp))
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onJoinChannel)
+                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_promotion_24dp),
                     contentDescription = null,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(15.dp),
                     tint = Color.White
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(5.dp))
                 Text(
                     stringResource(R.string.brand_join_wa_channel),
                     style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
             }
@@ -726,30 +750,32 @@ private fun ConnectionStatusCard(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
-        // Status card: shield + state, duration and session traffic, globe art on the right.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color(0xFF07123A).copy(alpha = 0.72f))
-                .border(1.dp, AccentBlue.copy(alpha = 0.75f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 14.dp, vertical = 10.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
+        // Status card + big glowing globe beside it, exactly like the mockup:
+        // the card takes the left part, the bright globe fills the right side.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color(0xFF0A1B4D).copy(alpha = 0.66f))
+                    .border(1.2.dp, Color(0xFF2F8FEF).copy(alpha = 0.85f), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp)
+            ) {
+                Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             painter = painterResource(R.drawable.ic_shield_check_24dp),
                             contentDescription = null,
                             tint = if (isRunning) AccentGreen else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(30.dp)
                         )
                         Spacer(Modifier.width(8.dp))
                         Column {
                             Text(
                                 text = stringResource(R.string.status_connection),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = Color(0xCCFFFFFF)
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
                             )
                             Text(
                                 text = stringResource(
@@ -766,52 +792,56 @@ private fun ConnectionStatusCard(
                         Icon(
                             painter = painterResource(R.drawable.ic_stopwatch_24dp),
                             contentDescription = null,
-                            tint = Color(0xB3FFFFFF),
+                            tint = Color.White,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = formatSessionDuration(sessionSeconds),
                             style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         StatDivider()
                         Icon(
                             painter = painterResource(R.drawable.ic_download_24dp),
                             contentDescription = null,
-                            tint = Color(0xB3FFFFFF),
+                            tint = Color.White,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = totalDown.toTrafficString(),
                             style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                         StatDivider()
                         Icon(
                             painter = painterResource(R.drawable.ic_upload_24dp),
                             contentDescription = null,
-                            tint = Color(0xB3FFFFFF),
+                            tint = Color.White,
                             modifier = Modifier.size(13.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = totalUp.toTrafficString(),
                             style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
                     }
                 }
-                Spacer(Modifier.width(6.dp))
-                Image(
-                    painter = painterResource(R.drawable.brand_globe),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(88.dp)
-                        .alpha(if (isRunning) 1f else 0.45f)
-                )
             }
+            Spacer(Modifier.width(4.dp))
+            // Big bright globe at the card's right side (mockup style).
+            Image(
+                painter = painterResource(R.drawable.brand_globe),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(108.dp)
+                    .alpha(if (isRunning) 1f else 0.55f)
+            )
         }
         Spacer(Modifier.height(10.dp))
         Row(modifier = Modifier.fillMaxWidth()) {
@@ -854,7 +884,7 @@ private fun ConnectionStatusCard(
                     .height(48.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF07123A).copy(alpha = 0.72f))
-                    .border(1.dp, AccentBlue.copy(alpha = 0.75f), CircleShape)
+                    .border(1.2.dp, Color(0xCC2F9BF0), CircleShape)
                     .clickable(onClick = onRefresh),
                 contentAlignment = Alignment.Center
             ) {

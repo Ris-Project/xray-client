@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -76,9 +77,11 @@ internal data class ServerRowUiModel(
 // Card styling for the dense 4-column config grid: compact rounded translucent cards
 // with a glowing border and a tiny kebab menu, matching the BaseTunnel mockup.
 private val GRID_CARD_CORNER_RADIUS = 12.dp
-private val CardBorderIdleColor = Color(0x992F6FEF) // translucent glow blue
+private val CardBorderIdleColor = Color(0xCC2F9BF0) // bright glow blue
+private val CardBorderSelectedColor = Color(0xFF41C4FF)
+private val CardFillColor = Color(0xFF0A1B4D)
 private val AccentBlueBright = Color(0xFF1E88E5)
-private val ConnectPillColor = Color(0xFF1976D2)
+private val ConnectPillGradient = Brush.horizontalGradient(listOf(Color(0xFF1565C0), Color(0xFF2196F3)))
 
 internal data class ServerGroupUiState(
     val servers: List<ServersCache> = emptyList(),
@@ -311,12 +314,12 @@ private fun ServerItemGridCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(GRID_CARD_CORNER_RADIUS))
-            // Semi-transparent dark card with a glowing blue border; the selected
-            // config gets a brighter border so it stands out.
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.72f))
+            // Navy translucent card with a bright glowing blue border; the selected
+            // config gets a brighter cyan border so it stands out.
+            .background(CardFillColor.copy(alpha = 0.58f))
             .border(
-                width = if (isSelected) 1.5.dp else 1.dp,
-                color = if (isSelected) AccentBlueBright else CardBorderIdleColor,
+                width = if (isSelected) 1.6.dp else 1.1.dp,
+                color = if (isSelected) CardBorderSelectedColor else CardBorderIdleColor,
                 shape = RoundedCornerShape(GRID_CARD_CORNER_RADIUS)
             )
             .clickable(onClick = onConnect)
@@ -331,7 +334,7 @@ private fun ServerItemGridCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth()
         ) {
-            // Protocol glyph: terminal for SSH, cyan V for the V2Ray family (mockup style).
+            // Protocol glyph: terminal for SSH, big cyan V for the V2Ray family.
             Icon(
                 painter = painterResource(
                     if (row.profile.configType == EConfigType.SSH) {
@@ -341,8 +344,8 @@ private fun ServerItemGridCard(
                     }
                 ),
                 contentDescription = null,
-                tint = Color(0xFF4FC3F7),
-                modifier = Modifier.size(22.dp)
+                tint = Color(0xFF35C6F4),
+                modifier = Modifier.size(26.dp)
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -350,7 +353,8 @@ private fun ServerItemGridCard(
                 fontSize = 9.sp,
                 lineHeight = 11.sp,
                 textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth()
@@ -366,7 +370,8 @@ private fun ServerItemGridCard(
                 Text(
                     text = stringResource(R.string.country_indonesia),
                     fontSize = 8.sp,
-                    color = Color(0xCCFFFFFF),
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White,
                     maxLines = 1
                 )
             }
@@ -387,7 +392,7 @@ private fun ServerItemGridCard(
                     .fillMaxWidth()
                     .height(24.dp)
                     .clip(CircleShape)
-                    .background(if (isSelected) AccentBlueBright else ConnectPillColor)
+                    .background(ConnectPillGradient)
                     .clickable(onClick = onConnect),
                 contentAlignment = Alignment.Center
             ) {
