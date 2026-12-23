@@ -34,7 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
@@ -56,8 +58,15 @@ import kotlinx.coroutines.flow.StateFlow
 
 private val TAB_BAR_PADDING = 3.dp
 private val TAB_SPACING = 2.dp
-private val TAB_HEIGHT = 30.dp
+private val TAB_HEIGHT = 34.dp
 private val SELECTED_TAB_MARGIN = 12.dp
+
+// Mockup-style segmented control colors: solid blue gradient for the selected pill,
+// transparent tab with soft white text otherwise, all on a dark navy rounded bar.
+private val SegBarColor = Color(0xFF07123A).copy(alpha = 0.62f)
+private val SegBarBorder = Color(0x992F6FEF)
+private val SegSelectedGradient = Brush.horizontalGradient(listOf(Color(0xFF1565C0), Color(0xFF2196F3)))
+private val SegIdleText = Color(0xCCFFFFFF)
 
 /**
  * Subscription group tabs: a floating rounded bar whose selected tab is a tinted pill and whose
@@ -76,17 +85,14 @@ fun GroupTabBar(
     modifier: Modifier = Modifier
 ) {
     val selectedIndex = selectedTabIndex.coerceIn(0, groups.lastIndex)
-    val colors = MaterialTheme.colorScheme
-    // Detects dark mode so the hairline border stays visible on the transparent bar.
-    val dark = colors.surface.luminance() < 0.5f
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp),
         shape = CircleShape,
-        color = Color.Transparent,
-        border = BorderStroke(0.5.dp, colors.outlineVariant.copy(alpha = if (dark) 0.6f else 0.35f))
+        color = SegBarColor,
+        border = BorderStroke(1.dp, SegBarBorder)
     ) {
         BoxWithConstraints {
             val barPaddingPx = with(LocalDensity.current) { TAB_BAR_PADDING.roundToPx() }
@@ -192,7 +198,9 @@ private fun GroupTabItem(
             .bringIntoViewRequester(bringIntoView)
             .onSizeChanged { size = it }
             .clip(CircleShape)
-            .background(if (selected) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
+            // Selected tab = solid blue gradient pill (white text); idle tab stays
+            // transparent over the dark segmented bar, like the mockup.
+            .background(brush = if (selected) SegSelectedGradient else SolidColor(Color.Transparent))
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.Center,
@@ -208,7 +216,7 @@ private fun GroupTabItem(
             Icon(
                 painter = painterResource(tabIcon),
                 contentDescription = null,
-                tint = if (selected) colors.primary else colors.onSurfaceVariant,
+                tint = if (selected) Color.White else SegIdleText,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(Modifier.width(5.dp))
@@ -217,7 +225,7 @@ private fun GroupTabItem(
             text = group.remarks,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Bold,
-            color = if (selected) colors.primary else colors.onSurfaceVariant,
+            color = if (selected) Color.White else SegIdleText,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis
@@ -228,14 +236,15 @@ private fun GroupTabItem(
                 modifier = Modifier
                     .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
                     .clip(CircleShape)
-                    .background(if (selected) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.55f))
+                    // Selected: white badge with dark number; idle: dim badge.
+                    .background(if (selected) Color.White else Color(0x33FFFFFF))
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = count.toString(),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
-                    color = if (selected) colors.onPrimary else colors.surface,
+                    color = if (selected) Color(0xFF0D47A1) else Color.White,
                     maxLines = 1
                 )
             }

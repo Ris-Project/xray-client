@@ -198,6 +198,9 @@ object AppConfig {
     const val CACHE_CONNECTION_HISTORY = "cache_connection_history"
     const val CACHE_CONNECTION_LOG = "cache_connection_log"
 
+    /** Latest app version whose update dialog was already offered (nag-once-per-version). */
+    const val CACHE_LAST_UPDATE_PROMPT = "cache_last_update_prompt"
+
     const val DELAY_TEST_URL = "https://www.gstatic.com/generate_204"
     const val DELAY_TEST_URL2 = "https://www.google.com/generate_204"
     const val OBSERVATORY_LEAST_PING_INTERVAL = "3m"

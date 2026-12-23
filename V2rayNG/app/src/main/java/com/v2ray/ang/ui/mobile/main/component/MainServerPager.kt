@@ -331,7 +331,7 @@ private fun ServerItemGridCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth()
         ) {
-            // Protocol glyph: terminal for SSH, flash bolt for the V2Ray family.
+            // Protocol glyph: terminal for SSH, cyan V for the V2Ray family (mockup style).
             Icon(
                 painter = painterResource(
                     if (row.profile.configType == EConfigType.SSH) {
@@ -341,8 +341,8 @@ private fun ServerItemGridCard(
                     }
                 ),
                 contentDescription = null,
-                tint = AccentBlueBright,
-                modifier = Modifier.size(18.dp)
+                tint = Color(0xFF4FC3F7),
+                modifier = Modifier.size(22.dp)
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -381,7 +381,7 @@ private fun ServerItemGridCard(
                 )
             }
             Spacer(Modifier.height(6.dp))
-            // Small Connect pill.
+            // Small Connect pill with a tiny play glyph, like the mockup.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -391,13 +391,22 @@ private fun ServerItemGridCard(
                     .clickable(onClick = onConnect),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = stringResource(R.string.connect_button),
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_play_24dp),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(10.dp)
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        text = stringResource(R.string.connect_button),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1
+                    )
+                }
             }
         }
 

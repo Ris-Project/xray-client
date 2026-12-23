@@ -360,6 +360,7 @@
     <string name="log_clear">Bersihkan Log</string>
     <string name="config_section_pick">Pilih Jenis Config</string>
     <string name="config_section_list">Daftar Config</string>
+    <string name="action_see_all">Lihat Semua</string>
     <!-- Connection card + announcement (fixed wording like the BaseTunnel mockup). -->
     <string name="status_connection" translatable="false">Connection Status</string>
     <string name="status_connected" translatable="false">Connected</string>

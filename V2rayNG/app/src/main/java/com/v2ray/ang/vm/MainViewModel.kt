@@ -510,7 +510,18 @@ class MainViewModel(
         viewModelScope.launch(ioDispatcher) {
             try {
                 val result = UpdateCheckerManager.checkForUpdate(includePreRelease = true)
-                if (result.hasUpdate) _updatePrompt.value = result
+                if (result.hasUpdate) {
+                    // Pemberitahuan update cukup sekali per versi: kalau versi terbaru ini
+                    // sudah pernah ditawarkan di launch sebelumnya, jangan tampilkan lagi.
+                    // Dialog baru muncul lagi hanya saat ada versi yang lebih baru lagi,
+                    // dan setelah user benar-benar update, dialog hilang selamanya
+                    // (latest == versi terpasang).
+                    val promptedVersion = MmkvManager.decodeSettingsString(AppConfig.CACHE_LAST_UPDATE_PROMPT)
+                    if (promptedVersion != result.latestVersion) {
+                        MmkvManager.encodeSettings(AppConfig.CACHE_LAST_UPDATE_PROMPT, result.latestVersion)
+                        _updatePrompt.value = result
+                    }
+                }
             } catch (error: Exception) {
                 LogUtil.e(AppConfig.TAG, "App auto update check failed", error)
             }

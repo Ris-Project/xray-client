@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,8 +27,6 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
@@ -300,28 +300,67 @@ fun MainScreen(
                 containerColor = Color.Transparent,
                 contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
                 bottomBar = {
-                    // BaseTunnel bottom navigation: Home, Stats, WA Admin, Pengaturan.
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                        bottomNavItems().forEachIndexed { index, item ->
-                            NavigationBarItem(
-                                selected = selectedTab == index,
-                                onClick = {
-                                    if (item.settings) {
-                                        // Pengaturan opens the existing settings screen.
-                                        context.startActivity(android.content.Intent(context, SettingsActivity::class.java))
-                                    } else {
-                                        selectedTab = index
-                                        if (selectedTab == 0) showSearch = false
+                    // BaseTunnel bottom navigation like the poster: dark navy bar,
+                    // active tab bright blue with a small underline, inactive tabs white.
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xF2061027))
+                            .navigationBarsPadding()
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth().height(60.dp)) {
+                            bottomNavItems().forEachIndexed { index, item ->
+                                val selected = selectedTab == index
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clickable {
+                                            if (item.settings) {
+                                                // Pengaturan opens the existing settings screen.
+                                                context.startActivity(
+                                                    android.content.Intent(context, SettingsActivity::class.java)
+                                                )
+                                            } else {
+                                                selectedTab = index
+                                                if (selectedTab == 0) showSearch = false
+                                            }
+                                        },
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(
+                                        modifier = Modifier.weight(1f),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Icon(
+                                                painter = painterResource(item.iconRes),
+                                                contentDescription = stringResource(item.labelRes),
+                                                tint = if (selected) AccentBlueBright else Color.White,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                            Spacer(Modifier.height(2.dp))
+                                            Text(
+                                                text = stringResource(item.labelRes),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                                color = if (selected) AccentBlueBright else Color.White
+                                            )
+                                        }
                                     }
-                                },
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(item.iconRes),
-                                        contentDescription = stringResource(item.labelRes)
+                                    // Small underline indicator under the active tab.
+                                    Box(
+                                        modifier = Modifier
+                                            .padding(bottom = 4.dp)
+                                            .width(36.dp)
+                                            .height(3.dp)
+                                            .background(
+                                                if (selected) AccentBlueBright else Color.Transparent,
+                                                RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp)
+                                            )
                                     )
-                                },
-                                label = { Text(stringResource(item.labelRes)) }
-                            )
+                                }
+                            }
                         }
                     }
                 },
@@ -368,15 +407,15 @@ fun MainScreen(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.matchParentSize()
                     )
-                    // Dark gradient scrim over the colorful artwork: keeps every white
-                    // label, heading and status line clearly readable on top of it while
-                    // still letting the vibrant wallpaper colors show through.
+                    // Dark gradient scrim over the artwork: the new navy background is
+                    // already dark, so only a whisper of shading keeps labels readable
+                    // while the neon streaks stay fully visible.
                     Box(
                         Modifier
                             .matchParentSize()
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color(0x1A000000), Color(0x33000000), Color(0x59000000))
+                                    listOf(Color(0x0D000000), Color(0x14000000), Color(0x33000000))
                                 )
                             )
                     )
@@ -423,7 +462,10 @@ fun MainScreen(
                                     )
 
                                     if (groups.size > 1) {
-                                        SectionHeader(stringResource(R.string.config_section_pick))
+                                        SectionHeader(
+                                            stringResource(R.string.config_section_pick),
+                                            iconRes = R.drawable.ic_layers_24dp
+                                        )
                                         GroupTabBar(
                                             groups = groups,
                                             selectedTabIndex = pagerState.currentPage.coerceIn(0, groups.lastIndex),
@@ -439,7 +481,35 @@ fun MainScreen(
                                         )
                                     }
 
-                                    SectionHeader(stringResource(R.string.config_section_list))
+                                    SectionHeader(
+                                        stringResource(R.string.config_section_list),
+                                        iconRes = R.drawable.ic_cube_24dp,
+                                        trailing = {
+                                            // Mockup-style link; opens config search so the
+                                            // user can really look through every config.
+                                            Row(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { onSearchToggle(true) }
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.action_see_all),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White
+                                                )
+                                                Spacer(Modifier.width(2.dp))
+                                                Text(
+                                                    text = "\u203A",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = Color.White
+                                                )
+                                            }
+                                        }
+                                    )
 
                                     HorizontalPager(
                                         state = pagerState,
@@ -527,19 +597,41 @@ private fun bottomNavItems(): List<BottomNavItem> = listOf(
 )
 
 @Composable
-private fun SectionHeader(title: String) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
-    )
+private fun SectionHeader(
+    title: String,
+    iconRes: Int? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (iconRes != null) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = AccentCyan,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            modifier = Modifier.weight(1f)
+        )
+        trailing?.invoke()
+    }
 }
 
 /** Soft glow blue used across the mockup-style cards and pills. */
 private val AccentBlue = Color(0xFF2F6FEF)
 private val AccentBlueBright = Color(0xFF1E88E5)
+private val AccentCyan = Color(0xFF4FC3F7)
 private val AccentGreen = Color(0xFF35D383)
 private val AccentRed = Color(0xFFE53935)
 
@@ -564,9 +656,9 @@ private fun HomeHeaderCard(
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    painter = painterResource(R.drawable.brand_logo),
+                    painter = painterResource(R.drawable.brand_logo_mono),
                     contentDescription = null,
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(46.dp)
                 )
             }
             Spacer(Modifier.width(12.dp))
@@ -729,7 +821,8 @@ private fun ConnectionStatusCard(
                     .weight(1.55f)
                     .height(48.dp)
                     .clip(CircleShape)
-                    .background(if (isRunning) Color(0xFF1565C0) else AccentBlueBright)
+                    // Blue gradient pill like the poster's Disconnect button.
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF0D47A1), Color(0xFF2196F3))))
                     .clickable(onClick = onToggle),
                 contentAlignment = Alignment.Center
             ) {
