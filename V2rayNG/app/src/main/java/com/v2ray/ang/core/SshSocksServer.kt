@@ -265,8 +265,14 @@ class SshSocksServer(
     // ── direct-tcpip bridging ────────────────────────────────────────────────────
 
     private fun openDirectChannel(host: String, port: Int): ChannelDirectTCPIP? {
-        val session = sessionProvider() ?: return null
-        if (!session.isConnected) return null
+        val session = sessionProvider()
+        if (session == null || !session.isConnected) {
+            LogUtil.w(
+                AppConfig.TAG,
+                "SshSocksServer: no live SSH session (reconnecting?) - refusing connect to $host:$port"
+            )
+            return null
+        }
         return try {
             val channel = session.openChannel("direct-tcpip") as ChannelDirectTCPIP
             channel.setHost(host)

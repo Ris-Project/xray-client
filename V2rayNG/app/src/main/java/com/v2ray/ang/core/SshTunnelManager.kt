@@ -89,6 +89,23 @@ object SshTunnelManager {
     fun start(profile: ProfileItem) {
         check(!running.get()) { "SSH tunnel already running" }
 
+        // Route JSch's own handshake trace (version exchange, KEX proposals, auth) into
+        // our log once - the tunnel-app "debug mode" view of what the SSH session does.
+        if (jschLoggerAttached.compareAndSet(false, true)) {
+            try {
+                JSch.setLogger(object : com.jcraft.jsch.Logger {
+                    override fun isEnabled(level: Int): Boolean =
+                        level >= com.jcraft.jsch.Logger.INFO
+
+                    override fun log(level: Int, message: String) {
+                        LogUtil.i(AppConfig.TAG, "JSch: $message")
+                    }
+                })
+            } catch (e: Exception) {
+                LogUtil.w(AppConfig.TAG, "SshTunnelManager: JSch logger attach failed: ${e.message}")
+            }
+        }
+
         val port = SettingsManager.getSocksPort()
         boundPort = port
         val server = SshSocksServer(
@@ -109,6 +126,7 @@ object SshTunnelManager {
 
         val latch = CountDownLatch(1)
         firstConnectError = null
+        lastSshError = null
         firstConnectLatch = latch
         supervisorGeneration += 1
         val generation = supervisorGeneration
@@ -166,10 +184,18 @@ object SshTunnelManager {
     /**
      * Measures the HTTP delay of [url] through the tunnel's own SOCKS port, mirroring
      * what the core's measureDelay reports for Xray profiles (TLS handled by OkHttp).
+     * Throws with the concrete reason on failure - the caller turns that into the
+     * visible "Connection test failed" detail, so a dead tunnel never surfaces as the
+     * empty "no details available" message again.
      */
     fun measureDelay(url: String): Long {
-        val server = socksServer ?: return -1L
-        if (!server.isBound) return -1L
+        val server = socksServer
+        if (server == null || !server.isBound) {
+            throw IOException(
+                "SSH tunnel is not up (SOCKS port not listening)" +
+                        (lastSshError?.let { " - last SSH error: $it" } ?: " - still connecting")
+            )
+        }
 
         val start = System.currentTimeMillis()
         try {
@@ -179,12 +205,20 @@ object SshTunnelManager {
                 .callTimeout(MEASURE_TIMEOUT_S, TimeUnit.SECONDS)
                 .build()
             client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                if (!response.isSuccessful) return -1L
+                if (!response.isSuccessful) {
+                    throw IOException("test URL answered HTTP ${response.code} through the tunnel")
+                }
             }
             return System.currentTimeMillis() - start
+        } catch (e: IOException) {
+            val hint = if (currentSession?.isConnected != true) {
+                " (SSH session down${lastSshError?.let { ": $it" } ?: ""})"
+            } else {
+                ""
+            }
+            throw IOException("${e.message ?: e.javaClass.simpleName}$hint", e)
         } catch (e: Exception) {
-            LogUtil.e(AppConfig.TAG, "SshTunnelManager: measure delay failed: ${e.message}")
-            return -1L
+            throw IOException("${e.javaClass.simpleName}: ${e.message ?: "no details"}", e)
         }
     }
 
@@ -193,9 +227,14 @@ object SshTunnelManager {
     /** Connects, reconnects and keeps the session alive while this generation owns the tunnel. */
     private fun supervisorLoop(profile: ProfileItem, generation: Int, firstConnect: CountDownLatch) {
         var firstAttempt = true
+        var attempt = 0
         while (running.get() && generation == supervisorGeneration) {
             try {
-                val session = createSession(profile)
+                val session = createSession(profile, attempt)
+                LogUtil.i(
+                    AppConfig.TAG,
+                    "SshTunnelManager: connect attempt #${attempt + 1} to ${profile.server}:${profile.serverPort} starting"
+                )
                 try {
                     session.connect(CONNECT_TIMEOUT_MS)
                     if (generation != supervisorGeneration || !running.get()) {
@@ -203,6 +242,11 @@ object SshTunnelManager {
                         return
                     }
                     currentSession = session
+                    lastSshError = null
+                    LogUtil.i(
+                        AppConfig.TAG,
+                        "SshTunnelManager: SSH session up (attempt #${attempt + 1}, ${profile.server}:${profile.serverPort})"
+                    )
                     if (firstAttempt) {
                         firstConnectError = null
                         firstConnect.countDown()
@@ -210,6 +254,10 @@ object SshTunnelManager {
                     while (running.get() && generation == supervisorGeneration && session.isConnected) {
                         Thread.sleep(CONNECTION_POLL_MS)
                     }
+                    LogUtil.w(
+                        AppConfig.TAG,
+                        "SshTunnelManager: SSH session dropped (${profile.server}:${profile.serverPort}); reconnecting"
+                    )
                 } finally {
                     try {
                         session.disconnect()
@@ -218,14 +266,21 @@ object SshTunnelManager {
                     if (currentSession === session) currentSession = null
                 }
             } catch (e: Exception) {
+                val detail = "${e.javaClass.simpleName}: ${e.message?.takeUnless { it.isBlank() } ?: "no details"}"
                 if (firstAttempt && generation == supervisorGeneration && firstConnect.count > 0L) {
-                    firstConnectError = "${e.message ?: e.javaClass.simpleName} (${profile.server}:${profile.serverPort})"
+                    firstConnectError = "$detail (${profile.server}:${profile.serverPort})"
                     firstConnect.countDown()
                 }
-                LogUtil.e(AppConfig.TAG, "SshTunnelManager: SSH session failed: ${e.message ?: e.javaClass.simpleName}")
+                lastSshError = detail
+                LogUtil.e(
+                    AppConfig.TAG,
+                    "SshTunnelManager: SSH connect attempt #${attempt + 1} failed: $detail (${profile.server}:${profile.serverPort})"
+                )
             }
             firstAttempt = false
+            attempt++
             if (running.get() && generation == supervisorGeneration) {
+                LogUtil.i(AppConfig.TAG, "SshTunnelManager: next connect attempt in ${RECONNECT_DELAY_MS / 1000}s")
                 try {
                     Thread.sleep(RECONNECT_DELAY_MS)
                 } catch (_: InterruptedException) {
@@ -234,7 +289,7 @@ object SshTunnelManager {
         }
     }
 
-    private fun createSession(profile: ProfileItem): Session {
+    private fun createSession(profile: ProfileItem, attempt: Int): Session {
         val host = profile.server.orEmpty()
         val port = profile.serverPort?.toIntOrNull() ?: 22
         val user = profile.username.orEmpty().ifEmpty { SSH_DEFAULT_USER }
@@ -257,8 +312,22 @@ object SshTunnelManager {
             proxy = profileProxy
         } else {
             rawPayload = AdminSshAssetsManager.getPayload()
-            proxy = profileProxy ?: AdminSshAssetsManager.getProxy()
+            // Global bug list: walk it round-robin across attempts so a dead bug host
+            // heals itself by moving to the next entry instead of hammering the same one.
+            val globalProxies = AdminSshAssetsManager.getAllProxies()
+            proxy = profileProxy ?: when {
+                globalProxies.isEmpty() -> null
+                else -> globalProxies[attempt % globalProxies.size]
+            }
         }
+        LogUtil.i(
+            AppConfig.TAG,
+            "SshTunnelManager: mode: " + when {
+                proxy != null -> "payload via bug ${proxy.host}:${proxy.port} (attempt #${attempt + 1})"
+                rawPayload != null -> "payload direct to $host:$port (no bug configured)"
+                else -> "plain direct $host:$port (no payload)"
+            }
+        )
 
         val jsch = JSch()
         val session = jsch.getSession(user, host, port)
@@ -330,7 +399,9 @@ object SshTunnelManager {
             val socket = Socket()
             protect(socket)
             try {
+                LogUtil.i(AppConfig.TAG, "SshTunnelManager: TCP connecting to edge $host:$port ...")
                 socket.connect(InetSocketAddress(host, port), SOCKET_CONNECT_TIMEOUT_MS)
+                LogUtil.i(AppConfig.TAG, "SshTunnelManager: TCP connected to edge $host:$port")
                 if (injectPayload(socket) == EdgeOutcome.REJECTED) {
                     throw IOException("edge $host:$port answered like a web server, not a tunnel")
                 }
@@ -381,13 +452,22 @@ object SshTunnelManager {
             val input = socket.getInputStream()
             val output = socket.getOutputStream()
             var sawResponseBytes = false
+            LogUtil.i(AppConfig.TAG, "SshTunnelManager: payload resolved: ${parts.size} part(s)")
             try {
                 parts.forEachIndexed { index, part ->
                     if (index > 0) {
                         // Tunnel-app style: pause between the split parts so the bug edge
                         // answers the previous request before the next one arrives.
+                        LogUtil.i(
+                            AppConfig.TAG,
+                            "SshTunnelManager: split pause ${SPLIT_SEND_DELAY_MS}ms before part ${index + 1}"
+                        )
                         Thread.sleep(SPLIT_SEND_DELAY_MS)
                     }
+                    LogUtil.i(
+                        AppConfig.TAG,
+                        "SshTunnelManager: sending payload part ${index + 1}/${parts.size} (${part.size} bytes)"
+                    )
                     output.write(part)
                     output.flush()
                     when (val phase = readTunnelResponse(socket, input)) {
@@ -405,6 +485,10 @@ object SshTunnelManager {
                         ResponsePhase.Silent -> {
                             // Probe-style edge that wants the client to speak first: stop
                             // here instead of injecting the remaining parts into the stream.
+                            LogUtil.i(
+                                AppConfig.TAG,
+                                "SshTunnelManager: edge stayed silent after ${index + 1} part(s) - accepting as probe-style edge"
+                            )
                             return EdgeOutcome.SILENT
                         }
 
@@ -448,18 +532,31 @@ object SshTunnelManager {
                         minOf(silenceGraceMs, deadline - System.currentTimeMillis()).coerceAtLeast(1L).toInt()
                     )
                     val n = input.read(buffer)
-                    if (n < 0) break
+                    if (n < 0) {
+                        LogUtil.i(AppConfig.TAG, "SshTunnelManager: edge closed the connection (EOF) during payload handshake")
+                        break
+                    }
                     captured.write(buffer, 0, n)
                     var pending = captured.toString("ISO-8859-1")
                     while (true) {
                         if (pending.startsWith("SSH-")) {
                             // No HTTP edge in between: the server itself started the SSH banner.
+                            LogUtil.i(
+                                AppConfig.TAG,
+                                "SshTunnelManager: raw SSH banner first: ${pending.lineSequence().firstOrNull() ?: ""}"
+                            )
                             return ResponsePhase.Tunneled(pending.toByteArray(Charsets.ISO_8859_1))
                         }
                         val headerEnd = pending.indexOf("\r\n\r\n")
                         if (headerEnd < 0) break
                         val status = Regex("(?i)^HTTP/[0-9.]+\\s+(\\d{3})").find(pending.substring(0, headerEnd))
                             ?.groupValues?.get(1)?.toIntOrNull()
+                        // HTTP Custom debug mode style: show the server's raw answer so a
+                        // dead/mismatched bug host is visible to the user immediately.
+                        LogUtil.i(
+                            AppConfig.TAG,
+                            "SshTunnelManager: server response: ${pending.substring(0, pending.indexOf("\r\n")).take(120)} (HTTP $status)"
+                        )
                         if (status != null && (status == 101 || status in 200..299)) {
                             val after = stripLeadingHttpResponses(pending.substring(headerEnd + 4))
                             return ResponsePhase.Tunneled(after.toByteArray(Charsets.ISO_8859_1))
@@ -467,7 +564,7 @@ object SshTunnelManager {
                         // A web answer (301 redirect, 400/403 page, ...) belongs to a request
                         // that only punches the path open: drop it and wait for the next
                         // response - the websocket upgrade usually answers right behind it.
-                        LogUtil.d(AppConfig.TAG, "SshTunnelManager: edge answered HTTP $status, waiting for the upgrade response")
+                        LogUtil.i(AppConfig.TAG, "SshTunnelManager: web answer (no upgrade), waiting for the next response")
                         silenceGraceMs = PAYLOAD_NEXT_RESPONSE_GRACE_MS
                         val after = pending.substring(headerEnd + 4)
                         captured.reset()
@@ -513,6 +610,12 @@ object SshTunnelManager {
 
         override fun getInputStream(socket: Socket): InputStream {
             val pre = pushback.remove(socket) ?: ByteArray(0)
+            if (pre.isNotEmpty()) {
+                LogUtil.i(
+                    AppConfig.TAG,
+                    "SshTunnelManager: replaying ${pre.size} pushback byte(s) to JSch: ${pre.toString(Charsets.ISO_8859_1).lineSequence().firstOrNull()?.take(80) ?: ""}"
+                )
+            }
             return if (pre.isEmpty()) {
                 socket.getInputStream()
             } else {
@@ -538,6 +641,14 @@ object SshTunnelManager {
     private var firstConnectError: String? = null
 
     private var firstConnectLatch = CountDownLatch(0)
+
+    /** Reason of the most recent failed SSH connect attempt, shown by the connection test when the tunnel is down. */
+    @Volatile
+    private var lastSshError: String? = null
+
+    fun getLastError(): String? = lastSshError
+
+    private val jschLoggerAttached = AtomicBoolean(false)
 
     private const val SSH_DEFAULT_USER = "root"
     private const val FIRST_CONNECT_TIMEOUT_MS = 20_000L

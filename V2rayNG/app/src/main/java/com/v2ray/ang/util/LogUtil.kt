@@ -7,7 +7,11 @@ import java.util.Locale
 
 object LogUtil {
 
-    private const val DEFAULT_LEVEL = "warning"
+    // "info" (was "warning"): connection-step logs (SSH payload handshake, server
+    // responses, auth) must reach the Logcat screen out of the box - that is the
+    // app's answer to HTTP Custom's debug mode and the only way users can debug
+    // a dead bug host. Warnings and errors keep logging as before.
+    private const val DEFAULT_LEVEL = "info"
     private const val CACHE_UNSET = Int.MIN_VALUE
 
     @Volatile

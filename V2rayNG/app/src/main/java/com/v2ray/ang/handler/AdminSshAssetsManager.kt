@@ -67,13 +67,23 @@ object AdminSshAssetsManager {
      * Random spread the users over the bug/proxy entries of the admin file.
      */
     fun getProxy(): SshProxy? {
-        val text = MmkvManager.decodeSettingsString(AppConfig.CACHE_SSH_PROXY_TEXT) ?: return null
-        val entries = text.lines()
+        val entries = getAllProxies()
+        if (entries.isEmpty()) return null
+        return entries[Random.nextInt(entries.size)]
+    }
+
+    /**
+     * Every proxy entry in file order. The tunnel handshake walks this list round-robin
+     * across connect attempts, so a dead bug host heals itself by trying the next one
+     * instead of retrying the same dead address forever (tunnel apps like HTTP Custom
+     * rely on the user manually switching entries - here the switch is automatic).
+     */
+    fun getAllProxies(): List<SshProxy> {
+        val text = MmkvManager.decodeSettingsString(AppConfig.CACHE_SSH_PROXY_TEXT) ?: return emptyList()
+        return text.lines()
             .map { it.trim() }
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .mapNotNull(::parseProxy)
-        if (entries.isEmpty()) return null
-        return entries[Random.nextInt(entries.size)]
     }
 
     /** Parses one "host:port" proxy line (domain or IP). Public so per-config proxies from the SSH line can reuse the same rules. */

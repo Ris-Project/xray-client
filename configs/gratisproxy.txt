@@ -14,8 +14,11 @@
 #   live.iflix.com:443
 #
 # Catatan:
-# - Aplikasi memilih satu proxy secara acak setiap kali konek (untuk sebar beban),
-#   jadi aktifkan beberapa sekaligus hanya kalau semuanya cocok dengan payload.
+# - Aplikasi mencoba proxy satu per satu (bergilir setiap percobaan koneksi): kalau
+#   bug pertama mati/diblok, percobaan berikutnya otomatis pakai bug di bawahnya,
+#   lalu kembali ke atas. Semua bug harus cocok dengan payload yang dipakai.
+# - Log tiap percobaan (TCP connect, jawaban server, status) terlihat di menu
+#   Logcat aplikasi, supaya bug yang mati ketahuan persis seperti debug mode HTTP Custom.
 # - Kosongkan file (komentar saja) untuk konek langsung ke server SSH (tanpa proxy).
 # - Baris yang diawali tanda '#' adalah komentar dan diabaikan aplikasi.
 # ------------------------------------------------------------------
