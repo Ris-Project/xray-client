@@ -122,7 +122,12 @@ class SshSocksServer(
             if (methods == null) return
             if (!negotiateAuth(methods, input, output)) return
 
-            val request = readSocksHeader(input, 3)
+            // SOCKS5 request header is VER(1) CMD(1) RSV(1) ATYP(1) = FOUR bytes.
+            // Reading only 3 and then touching request[3] threw
+            // ArrayIndexOutOfBoundsException on every single CONNECT, so no SSH data
+            // path ever carried a byte ("Tes koneksi gagal: Connection reset" +
+            // endless redial loop) even though banner and login were fine.
+            val request = readSocksHeader(input, SOCKS_REQUEST_HEADER_LEN)
             if (request == null || request[0] != SOCKS_VERSION) return
             val target = readTargetAddress(input, request[3].toInt()) ?: return
 
@@ -165,7 +170,7 @@ class SshSocksServer(
             }
         } catch (e: Exception) {
             // A broken handshake or a dropped client is routine; nothing to recover here.
-            LogUtil.d(AppConfig.TAG, "SshSocksServer: client handler ended: ${e.message}")
+            LogUtil.d(AppConfig.TAG, "SshSocksServer: client handler ended: ${e.javaClass.simpleName}: ${e.message}")
         } finally {
             resource?.let {
                 try {
@@ -711,6 +716,8 @@ class SshSocksServer(
 
     companion object {
         private const val SOCKS_VERSION: Byte = 0x05
+        /** VER(1) CMD(1) RSV(1) ATYP(1) - request headers are four bytes, ATYP sits at index 3. */
+        private const val SOCKS_REQUEST_HEADER_LEN = 4
         private const val METHOD_NO_AUTH = 0x00
         private const val METHOD_USER_PASS = 0x02
         private const val METHOD_INVALID = 0xFF

@@ -131,6 +131,12 @@ Selain config otomatis dari admin, sekarang ada editor **Tambah Config SSH** (me
 - Catatan penting: **akun harus akun SSH asli yang valid di server**. Popup "Akun SSH ditolak server" berarti tunnel berfungsi tetapi user/password ditolak server — ganti akun di editor ini atau di `configs/gratisssh.txt` (tanpa build ulang APK).
 
 
+## Perbaikan v2.7.15 (SSH Benar-Benar Internetan - Bug SOCKS Ditemukan)
+
+1. **Bug fatal di jembatan SOCKS SSH diperbaiki**: server SOCKS5 lokal (jembatan antara VPN dan tunnel SSH) membaca header request SOCKS5 hanya 3 byte, lalu mengakses byte ke-4 (ATYP) sehingga **crash di SETIAP koneksi** dan menutup socket tanpa jawaban. Akibatnya: banner muncul, login OK, tapi "Tes koneksi gagal: Connection reset" dan sesi dial ulang terus ("sesi terputus") - tidak ada data yang pernah lewat.
+2. Header request SOCKS5 sekarang dibaca 4 byte (VER, CMD, RSV, ATYP) seperti seharusnya. Diuji end-to-end lewat jalur identik app: payload bug CF -> 101 -> login SSH -> channel direct-tcpip -> HTTPS gstatic/google = **HTTP 204 berulang kali** (584 ms / 250 ms / 242 ms).
+3. Setelah tes koneksi sukses, tidak ada lagi loop "SSH: sesi terputus, menghubungkan ulang" - internet benar-benar jalan lewat mode SSH.
+
 ## Perbaikan v2.7.14 (Banner SSH + Tanpa Config Manual)
 
 1. **Banner SSH muncul begitu konek**: segera setelah login SSH sukses, log menampilkan **"Banner SSH: SSH-2.0-..."** dari server - bukti nyata koneksi terbuka, sama seperti debug mode HTTP Custom ("kalo konek langsung muncul banner SSH").
