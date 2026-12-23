@@ -5,20 +5,19 @@
 # payload khusus (format "akun#Nama | payload | proxy" di gratisssh.txt) tidak
 # memakai file ini, jadi tiap config bisa punya payload berbeda-beda.
 #
-# Saat ini SEMUA config di gratisssh.txt sudah punya payload khusus sendiri,
-# jadi tidak ada payload global yang aktif di file ini (semua baris di sini
-# hanya penjelasan format). Kalau mau mengaktifkan payload global lagi,
-# tulis satu baris payload di bawah garis penutup.
-#
-# Contoh format payload (ganti BUG.COM dengan bug yang aktif):
-#   GET wss://BUG.COM/ HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf]
+# Payload global di bawah garis penutup adalah payload ganda yang konek
+# (sama dengan contoh "XL Edukasi Konek (Bug CF)" di gratisssh.txt): request
+# bug edu.ruangguru.com dulu, lalu PATCH upgrade websocket ke host SSH,
+# dengan [split] di tengah. Aplikasi membuang jawaban web di antaranya
+# (301/400/403) dan membuka tunnel di jawaban 101/2xx yang pertama, jadi
+# tahap [split] terakhir tidak dikirim kalau tunnel sudah terbuka.
 #
 # Placeholder yang didukung (diganti otomatis oleh aplikasi):
 #   [host]      = host akun SSH (mis. sgg1.seni-sanggar.my.id)
 #   [port]      = port akun SSH (mis. 80)
 #   [user]      = username akun SSH
 #   [pass]      = password akun SSH
-#   [proxy]     = host proxy yang aktif (mis. 104.17.3.81)
+#   [proxy]     = host proxy yang aktif (mis. 104.18.106.64)
 #   [proxyport] = port proxy yang aktif (mis. 80)
 #   [ua]        = user-agent Chrome Android
 #   [crlf]      = \r\n   |   [cr] = \r   |   [lf] = \n
@@ -26,3 +25,4 @@
 #
 # Baris yang diawali tanda '#' adalah komentar dan diabaikan aplikasi.
 # ------------------------------------------------------------------
+HEAD / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf]

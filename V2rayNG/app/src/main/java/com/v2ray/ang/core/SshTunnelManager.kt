@@ -37,13 +37,12 @@ import okhttp3.Request
  * Payload mode (Indonesian tunnel-app style, admin files gratisproxy.txt and
  * gratispayload.txt): the SSH handshake runs through an HTTP edge. The socket factory
  * connects to the edge, injects the raw HTTP payload (with [crlf]/[host] placeholders
- * resolved) and consumes the HTTP response (e.g. "HTTP/1.1 101 Switching Protocols")
- * before the SSH handshake starts; SSH bytes that slipped in behind the headers are
- * pushed back in front of the stream. A config line that carries its own payload but
- * no proxy segment connects straight to the SSH host - its own edge (nginx websocket
- * upgrade, sslh, ...) opens the tunnel - while an edge that answers like a plain web
- * server (redirect/block page, e.g. a Cloudflare bug host) is rejected and the factory
- * automatically retries directly against the SSH host.
+ * resolved) and consumes the HTTP responses before the SSH handshake starts; SSH bytes
+ * that slipped in behind the headers are pushed back in front of the stream. Tunnel-app
+ * payloads chain several requests (bug host first, websocket upgrade second), so every
+ * web answer in between is discarded and the first 101/2xx response opens the tunnel -
+ * a payload that never upgrades (redirect/block page only, e.g. a dead bug host) is
+ * rejected and the factory automatically retries directly against the SSH host.
  *
  * Runs in the daemon process only. Lifecycle is driven from [CoreServiceManager],
  * so the daemon stays the single authority for "is the tunnel running".
@@ -346,17 +345,27 @@ object SshTunnelManager {
         }
 
         /**
-         * Sends the payload (split parts one by one when it contains [split]) and reads
-         * the HTTP handshake response. The response headers are consumed here - they must
-         * never reach JSch, which expects the SSH version banner as the very first bytes -
-         * and only SSH bytes that arrived behind the headers are pushed back in front of
-         * the stream. A silent edge (no HTTP answer at all, e.g. an sslh probe waiting for
-         * the client banner) is accepted after a short grace window.
+         * Sends the payload ([split] parts one by one) and decides from the HTTP responses
+         * whether the tunnel opened. Tunnel-app payloads chain several requests behind one
+         * another (bug host request first, websocket upgrade second), so the edge answers
+         * several responses in a row: every web answer (301 redirect, 400/403 page, ...) is
+         * read and discarded, and the first 101/2xx response opens the tunnel. The remaining
+         * [split] parts are only sent while no response has opened the tunnel yet, so
+         * trailing filler (e.g. "[split]HTTP/ 1[crlf][crlf]") never lands inside the open
+         * tunnel. The response headers are consumed here - they must never reach JSch,
+         * which expects the SSH version banner as the very first bytes - and only SSH bytes
+         * that arrived behind the headers are pushed back in front of the stream; duplicate
+         * upgrade answers (a server that answers every pipelined request with its own 101)
+         * are stripped off the pushback too. An edge that answers like a plain web server
+         * and never upgrades (redirect/block page, e.g. a Cloudflare bug host) is rejected
+         * and the factory automatically retries directly against the SSH host, while an
+         * edge that never answers at all (sslh probe waiting for the SSH banner) is
+         * accepted after the grace window without sending further payload parts.
          */
         private fun injectPayload(socket: Socket): EdgeOutcome {
             val payload = rawPayload ?: return EdgeOutcome.SILENT
-            try {
-                val parts = AdminSshAssetsManager.resolvePayloadParts(
+            val parts = try {
+                AdminSshAssetsManager.resolvePayloadParts(
                     raw = payload,
                     host = sshHost,
                     port = sshPort,
@@ -364,56 +373,106 @@ object SshTunnelManager {
                     pass = sshPass,
                     proxy = proxy,
                 )
-                val output = socket.getOutputStream()
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "SshTunnelManager: payload resolve failed: ${e.message}")
+                return EdgeOutcome.REJECTED
+            }
+
+            val input = socket.getInputStream()
+            val output = socket.getOutputStream()
+            var sawResponseBytes = false
+            try {
                 parts.forEachIndexed { index, part ->
                     if (index > 0) {
                         // Tunnel-app style: pause between the split parts so the bug edge
-                        // answers the first request before the second one arrives.
+                        // answers the previous request before the next one arrives.
                         Thread.sleep(SPLIT_SEND_DELAY_MS)
                     }
                     output.write(part)
                     output.flush()
-                }
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "SshTunnelManager: payload send failed: ${e.message}")
-                return EdgeOutcome.REJECTED
-            }
-
-            val captured = java.io.ByteArrayOutputStream()
-            val input = socket.getInputStream()
-            val buffer = ByteArray(PUSHBACK_READ_BUFFER)
-            val deadline = System.currentTimeMillis() + PAYLOAD_RESPONSE_TIMEOUT_MS
-            try {
-                // Short grace window for the first byte: an edge that will answer answers
-                // immediately, while a probe-style edge waits for the SSH banner instead.
-                socket.setSoTimeout(PAYLOAD_RESPONSE_GRACE_MS.toInt())
-                while (System.currentTimeMillis() < deadline) {
-                    val n = input.read(buffer)
-                    if (n < 0) break
-                    socket.setSoTimeout((deadline - System.currentTimeMillis()).coerceAtLeast(1L).toInt())
-                    captured.write(buffer, 0, n)
-                    val soFar = captured.toString("ISO-8859-1")
-                    val headerEnd = soFar.indexOf("\r\n\r\n")
-                    if (headerEnd >= 0) {
-                        // Full HTTP response: the tunnel opens right after these headers.
-                        val headers = soFar.substring(0, headerEnd)
-                        val after = soFar.substring(headerEnd + 4)
-                        val status = Regex("(?i)^HTTP/[0-9.]+\\s+(\\d{3})").find(headers)
-                            ?.groupValues?.get(1)?.toIntOrNull()
-                        if (status != null && (status == 101 || status in 200..299)) {
-                            if (after.isNotEmpty()) {
-                                pushback[socket] = after.toByteArray(Charsets.ISO_8859_1)
+                    when (val phase = readTunnelResponse(socket, input)) {
+                        is ResponsePhase.Tunneled -> {
+                            if (phase.pushback.isNotEmpty()) {
+                                pushback[socket] = phase.pushback
                             }
-                            LogUtil.i(AppConfig.TAG, "SshTunnelManager: tunnel opened (HTTP $status, ${captured.size()} response bytes)")
+                            LogUtil.i(
+                                AppConfig.TAG,
+                                "SshTunnelManager: tunnel opened (part ${index + 1}/${parts.size}, ${phase.pushback.size} SSH bytes pushed back)"
+                            )
                             return EdgeOutcome.TUNNELED
                         }
-                        LogUtil.e(AppConfig.TAG, "SshTunnelManager: edge answered HTTP $status instead of a tunnel")
-                        return EdgeOutcome.REJECTED
+
+                        ResponsePhase.Silent -> {
+                            // Probe-style edge that wants the client to speak first: stop
+                            // here instead of injecting the remaining parts into the stream.
+                            return EdgeOutcome.SILENT
+                        }
+
+                        ResponsePhase.Rejected -> sawResponseBytes = true
                     }
-                    if (soFar.startsWith("SSH-")) {
-                        // No HTTP edge in between: the server itself started the SSH banner.
-                        pushback[socket] = captured.toByteArray()
-                        return EdgeOutcome.TUNNELED
+                }
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "SshTunnelManager: payload exchange failed: ${e.message}")
+                return EdgeOutcome.REJECTED
+            }
+            return if (sawResponseBytes) EdgeOutcome.REJECTED else EdgeOutcome.SILENT
+        }
+
+        /** Outcome of one payload part's response phase. */
+        private sealed interface ResponsePhase {
+            /** Tunnel open; [pushback] holds the SSH bytes that arrived behind the headers. */
+            data class Tunneled(val pushback: ByteArray) : ResponsePhase
+
+            /** The edge answered like a web server and no upgrade response followed. */
+            data object Rejected : ResponsePhase
+
+            /** The edge sent nothing at all within the grace window. */
+            data object Silent : ResponsePhase
+        }
+
+        /**
+         * Reads the HTTP responses of the payload part that was just sent. Web answers are
+         * discarded (with the bytes behind them) and the next response is awaited for a
+         * short grace window; the first 101/2xx response opens the tunnel. A raw "SSH-"
+         * banner with no HTTP edge in front is a tunnel too. Read timeouts simply end the
+         * phase - what arrived decides the outcome.
+         */
+        private fun readTunnelResponse(socket: Socket, input: InputStream): ResponsePhase {
+            val buffer = ByteArray(PUSHBACK_READ_BUFFER)
+            val captured = java.io.ByteArrayOutputStream()
+            val deadline = System.currentTimeMillis() + PAYLOAD_RESPONSE_TIMEOUT_MS
+            var silenceGraceMs = PAYLOAD_RESPONSE_GRACE_MS
+            try {
+                while (System.currentTimeMillis() < deadline) {
+                    socket.setSoTimeout(
+                        minOf(silenceGraceMs, deadline - System.currentTimeMillis()).coerceAtLeast(1L).toInt()
+                    )
+                    val n = input.read(buffer)
+                    if (n < 0) break
+                    captured.write(buffer, 0, n)
+                    var pending = captured.toString("ISO-8859-1")
+                    while (true) {
+                        if (pending.startsWith("SSH-")) {
+                            // No HTTP edge in between: the server itself started the SSH banner.
+                            return ResponsePhase.Tunneled(pending.toByteArray(Charsets.ISO_8859_1))
+                        }
+                        val headerEnd = pending.indexOf("\r\n\r\n")
+                        if (headerEnd < 0) break
+                        val status = Regex("(?i)^HTTP/[0-9.]+\\s+(\\d{3})").find(pending.substring(0, headerEnd))
+                            ?.groupValues?.get(1)?.toIntOrNull()
+                        if (status != null && (status == 101 || status in 200..299)) {
+                            val after = stripLeadingHttpResponses(pending.substring(headerEnd + 4))
+                            return ResponsePhase.Tunneled(after.toByteArray(Charsets.ISO_8859_1))
+                        }
+                        // A web answer (301 redirect, 400/403 page, ...) belongs to a request
+                        // that only punches the path open: drop it and wait for the next
+                        // response - the websocket upgrade usually answers right behind it.
+                        LogUtil.d(AppConfig.TAG, "SshTunnelManager: edge answered HTTP $status, waiting for the upgrade response")
+                        silenceGraceMs = PAYLOAD_NEXT_RESPONSE_GRACE_MS
+                        val after = pending.substring(headerEnd + 4)
+                        captured.reset()
+                        captured.write(after.toByteArray(Charsets.ISO_8859_1))
+                        pending = after
                     }
                 }
             } catch (e: Exception) {
@@ -426,7 +485,23 @@ object SshTunnelManager {
                 } catch (_: Exception) {
                 }
             }
-            return if (captured.size() == 0) EdgeOutcome.SILENT else EdgeOutcome.REJECTED
+            return if (captured.size() == 0) ResponsePhase.Silent else ResponsePhase.Rejected
+        }
+
+        /**
+         * Consumes duplicate HTTP response blocks that arrived behind the tunnel-opening
+         * one (a server that answers every pipelined request with its own 101) so JSch
+         * only ever sees the raw SSH stream. Blocks that do not parse as a complete HTTP
+         * response header are left in place - they are already the tunnel's binary traffic.
+         */
+        private fun stripLeadingHttpResponses(data: String): String {
+            var rest = data
+            while (rest.startsWith("HTTP/")) {
+                val headerEnd = rest.indexOf("\r\n\r\n")
+                if (headerEnd < 0 || headerEnd > STRIP_HEADER_LIMIT) break
+                rest = rest.substring(headerEnd + 4)
+            }
+            return rest
         }
 
         private fun closeQuietly(socket: Socket) {
@@ -477,5 +552,7 @@ object SshTunnelManager {
     private const val PUSHBACK_READ_BUFFER = 4096
     private const val PAYLOAD_RESPONSE_TIMEOUT_MS = 10_000L
     private const val PAYLOAD_RESPONSE_GRACE_MS = 1_500L
+    private const val PAYLOAD_NEXT_RESPONSE_GRACE_MS = 3_000L
     private const val SPLIT_SEND_DELAY_MS = 700L
+    private const val STRIP_HEADER_LIMIT = 16_384
 }
