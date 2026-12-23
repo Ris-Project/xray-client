@@ -7,6 +7,7 @@ import com.v2ray.ang.dto.RealPingEvent
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.isNotNullEmpty
+import com.v2ray.ang.handler.AdminSshAssetsManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
@@ -109,8 +110,21 @@ class RealPingWorkerService(
 
         val config = MmkvManager.decodeServerConfig(guid) ?: return retFailure
         if (config.configType == EConfigType.SSH) {
-            // SSH profiles are not Xray outbounds, so the core cannot measure them;
-            // report the TCP connect time to the SSH server instead.
+            // SSH profiles are not Xray outbounds, so the core cannot measure them.
+            // Payload-mode configs dial a bug/proxy edge first - the SSH host itself is
+            // often unreachable on the carrier network - so the TCP ping targets that
+            // edge and only falls back to the SSH host when no edge applies or it is dead.
+            val hasPayloadMode = config.sshPayload?.trim()?.isNotEmpty() == true ||
+                    AdminSshAssetsManager.getPayload() != null
+            if (hasPayloadMode) {
+                val edge = config.sshProxy?.trim()?.takeIf { it.isNotEmpty() }
+                    ?.let { AdminSshAssetsManager.parseProxy(it) }
+                    ?: AdminSshAssetsManager.getAllProxies().firstOrNull()
+                if (edge != null) {
+                    val edgeTime = SpeedtestManager.socketConnectTime(edge.host, edge.port, 3000)
+                    if (edgeTime >= 0L) return edgeTime
+                }
+            }
             val url = config.server.orEmpty()
             val port = config.serverPort.orEmpty().toInt()
             return SpeedtestManager.socketConnectTime(url, port, 3000)

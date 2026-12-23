@@ -307,23 +307,32 @@ object SshTunnelManager {
         val profilePayload = profile.sshPayload?.trim()?.takeIf { it.isNotEmpty() }
         val rawPayload: String?
         val proxy: AdminSshAssetsManager.SshProxy?
+        val fallbackProxies: List<AdminSshAssetsManager.SshProxy>
+        // Global bug list rotated by attempt, so a dead bug host heals itself by
+        // moving to the next entry instead of hammering the same one.
+        val globalProxies = AdminSshAssetsManager.getAllProxies().rotate(attempt)
         if (profilePayload != null) {
             rawPayload = profilePayload
             proxy = profileProxy
+            // A config that dials a bug edge gets the global bugs as fallback edges
+            // before the direct route, so one dead/blocked entry cannot kill it.
+            // Payload-only configs (no proxy segment) keep tunneling straight to the
+            // SSH host - its own HTTP edge serves the upgrade - unchanged.
+            fallbackProxies = if (profileProxy != null) {
+                globalProxies.filter { it != profileProxy }
+            } else {
+                emptyList()
+            }
         } else {
             rawPayload = AdminSshAssetsManager.getPayload()
-            // Global bug list: walk it round-robin across attempts so a dead bug host
-            // heals itself by moving to the next entry instead of hammering the same one.
-            val globalProxies = AdminSshAssetsManager.getAllProxies()
-            proxy = profileProxy ?: when {
-                globalProxies.isEmpty() -> null
-                else -> globalProxies[attempt % globalProxies.size]
-            }
+            proxy = profileProxy ?: globalProxies.firstOrNull()
+            fallbackProxies = globalProxies.filter { it != proxy }
         }
         LogUtil.i(
             AppConfig.TAG,
             "SshTunnelManager: mode: " + when {
-                proxy != null -> "payload via bug ${proxy.host}:${proxy.port} (attempt #${attempt + 1})"
+                proxy != null -> "payload via bug ${proxy.host}:${proxy.port} (attempt #${attempt + 1}, " +
+                        "${fallbackProxies.size} fallback bug(s))"
                 rawPayload != null -> "payload direct to $host:$port (no bug configured)"
                 else -> "plain direct $host:$port (no payload)"
             }
@@ -344,7 +353,8 @@ object SshTunnelManager {
                 sshPort = port,
                 sshUser = user,
                 sshPass = password,
-                proxy = proxy,
+                primaryProxy = proxy,
+                fallbackProxies = fallbackProxies,
                 rawPayload = rawPayload,
                 protect = ::protectSocket,
             )
@@ -356,16 +366,18 @@ object SshTunnelManager {
 
     /**
      * JSch socket factory that realizes the payload mode: connects through the bug/proxy
-     * edge when one is configured (retrying directly against the SSH host when the edge
-     * turns out to be a plain web server), injects the raw payload, consumes the HTTP
-     * handshake response, and protects every socket from the VPN/root routing.
+     * edges when any are configured (walking the whole bug chain before falling back
+     * directly against the SSH host when every edge turns out to be a plain web server),
+     * injects the raw payload, consumes the HTTP handshake response, and protects every
+     * socket from the VPN/root routing.
      */
     private class TunnelingSocketFactory(
         private val sshHost: String,
         private val sshPort: Int,
         private val sshUser: String,
         private val sshPass: String,
-        private val proxy: AdminSshAssetsManager.SshProxy?,
+        private val primaryProxy: AdminSshAssetsManager.SshProxy?,
+        private val fallbackProxies: List<AdminSshAssetsManager.SshProxy>,
         private val rawPayload: String?,
         private val protect: (Socket) -> Boolean,
     ) : SocketFactory {
@@ -377,32 +389,39 @@ object SshTunnelManager {
         private val pushback = ConcurrentHashMap<Socket, ByteArray>()
 
         override fun createSocket(host: String, port: Int): Socket {
-            // Payload mode routes through the bug/proxy edge instead of the SSH host.
-            if (proxy != null) {
+            // Payload mode routes through the bug/proxy edges instead of the SSH host:
+            // the configured edge first, then the global bug list, then direct.
+            val edges = buildList {
+                primaryProxy?.let { add(it) }
+                fallbackProxies.forEach { if (it != primaryProxy) add(it) }
+            }
+            edges.forEachIndexed { index, edge ->
                 try {
-                    return openEdge(proxy.host, proxy.port)
+                    return openEdge(edge.host, edge.port, edge)
                 } catch (e: IOException) {
                     // The edge answered like a plain HTTP server (redirect/block page) or
-                    // refused us: it cannot carry the tunnel. Retry directly against the
-                    // SSH host, whose own edge (nginx websocket upgrade, sslh, ...) can.
+                    // refused us: it cannot carry the tunnel. Walk the remaining bug list,
+                    // then retry directly against the SSH host, whose own edge (nginx
+                    // websocket upgrade, sslh, ...) can.
+                    val next = if (index < edges.lastIndex) "trying next bug" else "retrying direct to $sshHost:$sshPort"
                     LogUtil.w(
                         AppConfig.TAG,
-                        "SshTunnelManager: edge ${proxy.host}:${proxy.port} unusable (${e.message}); retrying direct to $sshHost:$sshPort"
+                        "SshTunnelManager: edge ${edge.host}:${edge.port} unusable (${e.message}); $next"
                     )
                 }
             }
-            return openEdge(sshHost, sshPort)
+            return openEdge(sshHost, sshPort, null)
         }
 
         /** Opens [host:port], injects the payload and consumes the handshake response. Throws [IOException] when the edge cannot carry the tunnel. */
-        private fun openEdge(host: String, port: Int): Socket {
+        private fun openEdge(host: String, port: Int, edge: AdminSshAssetsManager.SshProxy?): Socket {
             val socket = Socket()
             protect(socket)
             try {
                 LogUtil.i(AppConfig.TAG, "SshTunnelManager: TCP connecting to edge $host:$port ...")
                 socket.connect(InetSocketAddress(host, port), SOCKET_CONNECT_TIMEOUT_MS)
                 LogUtil.i(AppConfig.TAG, "SshTunnelManager: TCP connected to edge $host:$port")
-                val parts = resolveParts()
+                val parts = resolveParts(edge)
                 var live: Socket = socket
                 if (needsTls(port)) {
                     live = wrapTls(socket, sniHostFor(host, parts))
@@ -479,8 +498,8 @@ object SshTunnelManager {
             }
         }
 
-        /** Resolves the payload once per edge attempt so the SNI pick and the injection share the same parts. */
-        private fun resolveParts(): List<ByteArray> {
+        /** Resolves the payload once per edge attempt so the SNI pick and the injection share the same parts; the placeholders resolve against the edge being dialed. */
+        private fun resolveParts(edge: AdminSshAssetsManager.SshProxy?): List<ByteArray> {
             val payload = rawPayload ?: return emptyList()
             return try {
                 AdminSshAssetsManager.resolvePayloadParts(
@@ -489,7 +508,7 @@ object SshTunnelManager {
                     port = sshPort,
                     user = sshUser,
                     pass = sshPass,
-                    proxy = proxy,
+                    proxy = edge,
                 )
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "SshTunnelManager: payload resolve failed: ${e.message}")
@@ -718,6 +737,10 @@ object SshTunnelManager {
     fun getLastError(): String? = lastSshError
 
     private val jschLoggerAttached = AtomicBoolean(false)
+
+    /** Rotates the list left by [n] so consecutive connect attempts start at different bug entries. */
+    private fun <T> List<T>.rotate(n: Int): List<T> =
+        if (isEmpty()) this else drop(n % size) + take(n % size)
 
     private const val SSH_DEFAULT_USER = "root"
     private const val FIRST_CONNECT_TIMEOUT_MS = 20_000L
