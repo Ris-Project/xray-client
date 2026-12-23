@@ -2,16 +2,24 @@
 # ------------------------------------------------------------------
 # FORMAT akun SSH (satu config per baris):
 #
-#   1. Pakai payload/proxy global (gratispayload.txt + gratisproxy.txt):
+#   1. LANGSUNG ke host SSH (mode payload, paling dipakai): host SSH
+#      sendiri menjalankan edge HTTP (nginx websocket upgrade, sslh, dst),
+#      jadi cukup payload tanpa proxy. PENTING: kirim SATU request saja
+#      (jangan banyak request digabung - server lalu menjawab dobel 101 dan
+#      tunnel tidak terbuka):
+#        HOST:PORT@USER:PASSWORD#Nama | payload
+#      Contoh:
+#        sgg1.seni-sanggar.my.id:80@cutee:123#Nama | GET / HTTP/1.1[crlf]Host: bug.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==[crlf]Sec-WebSocket-Version: 13[crlf][crlf]
+#
+#   2. Lewat bug/proxy (opsional, jarang): tambahkan segmen proxy di akhir.
+#        HOST:PORT@USER:PASSWORD#Nama | payload | proxy
+#      Kalau edge/proxy menjawab seperti web biasa (redirect/blokir, mis.
+#      bug Cloudflare), aplikasi otomatis mencoba langsung ke host SSH.
+#
+#   3. Pakai payload/proxy global (gratispayload.txt + gratisproxy.txt):
 #        HOST:PORT@USER:PASSWORD
 #      Contoh:
 #        sgg1.seni-sanggar.my.id:80@cutee:123
-#
-#   2. Payload + proxy KHUSUS per config (dipisah tanda '|'), tiap config
-#      punya payload & proxy sendiri-sendiri:
-#        HOST:PORT@USER:PASSWORD#Nama | payload | proxy
-#      Contoh:
-#        sgg1.seni-sanggar.my.id:80@cutee:123#XL Edukasi Jabar | HEAD / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf] | 104.18.106.64:80
 #
 # Catatan:
 # - Tanpa port juga bisa (port default 22):  host@user:pass
@@ -23,5 +31,5 @@
 #   [ua], [crlf], [cr], [lf], dan [split] (payload dikirim dua tahap).
 # - Baris yang diawali tanda '#' adalah komentar dan diabaikan aplikasi.
 # ------------------------------------------------------------------
-sgg1.seni-sanggar.my.id:80@cutee:123#XL Edukasi Jabar | HEAD / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf] | 104.18.106.64:80
-sgg1.seni-sanggar.my.id:80@cutee:123#XL Edukasi Jatim | HEAD / HTTP/1.1[crlf]Host: io.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf] | 104.17.3.81:80
+sgg1.seni-sanggar.my.id:80@cutee:123#XL Edukasi Jabar | GET / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==[crlf]Sec-WebSocket-Version: 13[crlf][crlf]
+sgg1.seni-sanggar.my.id:80@cutee:123#XL Edukasi Jatim | GET / HTTP/1.1[crlf]Host: io.ruangguru.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==[crlf]Sec-WebSocket-Version: 13[crlf][crlf]

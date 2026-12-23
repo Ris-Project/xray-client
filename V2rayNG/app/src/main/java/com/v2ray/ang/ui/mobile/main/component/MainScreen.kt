@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateBottomPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -415,7 +416,14 @@ fun MainScreen(
                         onAction = onAction,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
+                            // Measure the full distance from the screen bottom to the top
+                            // of the bar (gap to the navigation bar + bar itself), so the
+                            // config lists scroll clear of the whole floating pill.
                             .onSizeChanged { bottomBarHeightPx = it.height }
+                            // The content Box spans the whole screen behind the bottom
+                            // navigation bar; lift the connect pill above it, otherwise
+                            // the navigation bar paints over the pill completely.
+                            .padding(bottom = innerPadding.calculateBottomPadding())
                     )
                 }
             }

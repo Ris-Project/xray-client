@@ -35,11 +35,15 @@ import okhttp3.Request
  * routing are unchanged - they only ever talk to the local SOCKS port.
  *
  * Payload mode (Indonesian tunnel-app style, admin files gratisproxy.txt and
- * gratispayload.txt): the SSH handshake can run through a bug/proxy edge. The socket
- * factory connects to the proxy, injects the raw HTTP payload (with [crlf]/[host]
- * placeholders resolved) and consumes the HTTP response (e.g. "101 Switching
- * Protocols") before the SSH handshake starts; SSH bytes that slipped in early are
- * pushed back in front of the stream.
+ * gratispayload.txt): the SSH handshake runs through an HTTP edge. The socket factory
+ * connects to the edge, injects the raw HTTP payload (with [crlf]/[host] placeholders
+ * resolved) and consumes the HTTP response (e.g. "HTTP/1.1 101 Switching Protocols")
+ * before the SSH handshake starts; SSH bytes that slipped in behind the headers are
+ * pushed back in front of the stream. A config line that carries its own payload but
+ * no proxy segment connects straight to the SSH host - its own edge (nginx websocket
+ * upgrade, sslh, ...) opens the tunnel - while an edge that answers like a plain web
+ * server (redirect/block page, e.g. a Cloudflare bug host) is rejected and the factory
+ * automatically retries directly against the SSH host.
  *
  * Runs in the daemon process only. Lifecycle is driven from [CoreServiceManager],
  * so the daemon stays the single authority for "is the tunnel running".
@@ -238,14 +242,24 @@ object SshTunnelManager {
         val password = profile.password.orEmpty()
 
         // Payload mode: a config with its own payload/proxy segments (the "account |
-        // payload | proxy" line format) uses those; the admin's global files are the
-        // fallback so old-style lines keep working unchanged.
+        // payload | proxy" line format) owns its edge; the admin's global files are the
+        // fallback so old-style lines keep working unchanged. A per-config payload
+        // WITHOUT a proxy segment tunnels straight to the SSH host - the SSH box itself
+        // runs the HTTP edge - because a global bug proxy would only divert the
+        // handshake to an unrelated host (a Cloudflare bug answers 301, then resets).
         val profileProxy = profile.sshProxy?.trim()?.takeIf { it.isNotEmpty() }?.let {
             AdminSshAssetsManager.parseProxy(it)
         }
         val profilePayload = profile.sshPayload?.trim()?.takeIf { it.isNotEmpty() }
-        val proxy = profileProxy ?: AdminSshAssetsManager.getProxy()
-        val rawPayload = profilePayload ?: AdminSshAssetsManager.getPayload()
+        val rawPayload: String?
+        val proxy: AdminSshAssetsManager.SshProxy?
+        if (profilePayload != null) {
+            rawPayload = profilePayload
+            proxy = profileProxy
+        } else {
+            rawPayload = AdminSshAssetsManager.getPayload()
+            proxy = profileProxy ?: AdminSshAssetsManager.getProxy()
+        }
 
         val jsch = JSch()
         val session = jsch.getSession(user, host, port)
@@ -274,8 +288,9 @@ object SshTunnelManager {
 
     /**
      * JSch socket factory that realizes the payload mode: connects through the bug/proxy
-     * when one is configured, injects the raw payload, consumes the HTTP handshake
-     * response, and protects every socket from the VPN/root routing.
+     * edge when one is configured (retrying directly against the SSH host when the edge
+     * turns out to be a plain web server), injects the raw payload, consumes the HTTP
+     * handshake response, and protects every socket from the VPN/root routing.
      */
     private class TunnelingSocketFactory(
         private val sshHost: String,
@@ -286,26 +301,60 @@ object SshTunnelManager {
         private val rawPayload: String?,
         private val protect: (Socket) -> Boolean,
     ) : SocketFactory {
-        /** SSH bytes read while consuming the HTTP response, replayed to JSch first. */
+
+        /** Verdict of the payload/response exchange with one edge. */
+        private enum class EdgeOutcome { TUNNELED, SILENT, REJECTED }
+
+        /** SSH bytes that arrived behind the HTTP response headers, replayed to JSch first. */
         private val pushback = ConcurrentHashMap<Socket, ByteArray>()
 
         override fun createSocket(host: String, port: Int): Socket {
-            val socket = Socket()
-            protect(socket)
             // Payload mode routes through the bug/proxy edge instead of the SSH host.
-            val target = if (proxy != null) {
-                InetSocketAddress(proxy.host, proxy.port)
-            } else {
-                InetSocketAddress(host, port)
+            if (proxy != null) {
+                try {
+                    return openEdge(proxy.host, proxy.port)
+                } catch (e: IOException) {
+                    // The edge answered like a plain HTTP server (redirect/block page) or
+                    // refused us: it cannot carry the tunnel. Retry directly against the
+                    // SSH host, whose own edge (nginx websocket upgrade, sslh, ...) can.
+                    LogUtil.w(
+                        AppConfig.TAG,
+                        "SshTunnelManager: edge ${proxy.host}:${proxy.port} unusable (${e.message}); retrying direct to $sshHost:$sshPort"
+                    )
+                }
             }
-            socket.connect(target, SOCKET_CONNECT_TIMEOUT_MS)
-            injectPayload(socket)
-            return socket
+            return openEdge(sshHost, sshPort)
         }
 
-        /** Sends the payload (split parts one by one when it contains [split]) and swallows the HTTP response (up to the SSH banner start). */
-        private fun injectPayload(socket: Socket) {
-            val payload = rawPayload ?: return
+        /** Opens [host:port], injects the payload and consumes the handshake response. Throws [IOException] when the edge cannot carry the tunnel. */
+        private fun openEdge(host: String, port: Int): Socket {
+            val socket = Socket()
+            protect(socket)
+            try {
+                socket.connect(InetSocketAddress(host, port), SOCKET_CONNECT_TIMEOUT_MS)
+                if (injectPayload(socket) == EdgeOutcome.REJECTED) {
+                    throw IOException("edge $host:$port answered like a web server, not a tunnel")
+                }
+                return socket
+            } catch (e: IOException) {
+                closeQuietly(socket)
+                throw e
+            } catch (e: Exception) {
+                closeQuietly(socket)
+                throw IOException("connect $host:$port failed: ${e.message ?: e.javaClass.simpleName}", e)
+            }
+        }
+
+        /**
+         * Sends the payload (split parts one by one when it contains [split]) and reads
+         * the HTTP handshake response. The response headers are consumed here - they must
+         * never reach JSch, which expects the SSH version banner as the very first bytes -
+         * and only SSH bytes that arrived behind the headers are pushed back in front of
+         * the stream. A silent edge (no HTTP answer at all, e.g. an sslh probe waiting for
+         * the client banner) is accepted after a short grace window.
+         */
+        private fun injectPayload(socket: Socket): EdgeOutcome {
+            val payload = rawPayload ?: return EdgeOutcome.SILENT
             try {
                 val parts = AdminSshAssetsManager.resolvePayloadParts(
                     raw = payload,
@@ -327,32 +376,63 @@ object SshTunnelManager {
                 }
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "SshTunnelManager: payload send failed: ${e.message}")
-                return
+                return EdgeOutcome.REJECTED
             }
 
-            // Read the HTTP response (e.g. "HTTP/1.1 101 Switching Protocols") before the
-            // SSH handshake; SSH bytes seen early are pushed back in front of the stream.
             val captured = java.io.ByteArrayOutputStream()
             val input = socket.getInputStream()
             val buffer = ByteArray(PUSHBACK_READ_BUFFER)
             val deadline = System.currentTimeMillis() + PAYLOAD_RESPONSE_TIMEOUT_MS
             try {
+                // Short grace window for the first byte: an edge that will answer answers
+                // immediately, while a probe-style edge waits for the SSH banner instead.
+                socket.setSoTimeout(PAYLOAD_RESPONSE_GRACE_MS.toInt())
                 while (System.currentTimeMillis() < deadline) {
-                    val soFar = captured.toString("ISO-8859-1")
-                    val headerEnd = soFar.indexOf("\r\n\r\n")
-                    if (headerEnd >= 0 && soFar.indexOf("SSH-", headerEnd) >= 0) break
                     val n = input.read(buffer)
                     if (n < 0) break
+                    socket.setSoTimeout((deadline - System.currentTimeMillis()).coerceAtLeast(1L).toInt())
                     captured.write(buffer, 0, n)
+                    val soFar = captured.toString("ISO-8859-1")
+                    val headerEnd = soFar.indexOf("\r\n\r\n")
+                    if (headerEnd >= 0) {
+                        // Full HTTP response: the tunnel opens right after these headers.
+                        val headers = soFar.substring(0, headerEnd)
+                        val after = soFar.substring(headerEnd + 4)
+                        val status = Regex("(?i)^HTTP/[0-9.]+\\s+(\\d{3})").find(headers)
+                            ?.groupValues?.get(1)?.toIntOrNull()
+                        if (status != null && (status == 101 || status in 200..299)) {
+                            if (after.isNotEmpty()) {
+                                pushback[socket] = after.toByteArray(Charsets.ISO_8859_1)
+                            }
+                            LogUtil.i(AppConfig.TAG, "SshTunnelManager: tunnel opened (HTTP $status, ${captured.size()} response bytes)")
+                            return EdgeOutcome.TUNNELED
+                        }
+                        LogUtil.e(AppConfig.TAG, "SshTunnelManager: edge answered HTTP $status instead of a tunnel")
+                        return EdgeOutcome.REJECTED
+                    }
+                    if (soFar.startsWith("SSH-")) {
+                        // No HTTP edge in between: the server itself started the SSH banner.
+                        pushback[socket] = captured.toByteArray()
+                        return EdgeOutcome.TUNNELED
+                    }
                 }
             } catch (e: Exception) {
-                // A read timeout simply ends the response phase; the handshake continues.
+                // A read timeout simply ends the response phase; decide from what arrived.
                 LogUtil.d(AppConfig.TAG, "SshTunnelManager: payload response phase ended: ${e.message}")
+            } finally {
+                try {
+                    // Never leak a read timeout into the SSH handshake phase.
+                    socket.setSoTimeout(0)
+                } catch (_: Exception) {
+                }
             }
-            val bytes = captured.toByteArray()
-            if (bytes.isNotEmpty()) {
-                LogUtil.i(AppConfig.TAG, "SshTunnelManager: consumed ${bytes.size} payload-response bytes")
-                pushback[socket] = bytes
+            return if (captured.size() == 0) EdgeOutcome.SILENT else EdgeOutcome.REJECTED
+        }
+
+        private fun closeQuietly(socket: Socket) {
+            try {
+                socket.close()
+            } catch (_: Exception) {
             }
         }
 
@@ -396,5 +476,6 @@ object SshTunnelManager {
     private const val MEASURE_TIMEOUT_S = 10L
     private const val PUSHBACK_READ_BUFFER = 4096
     private const val PAYLOAD_RESPONSE_TIMEOUT_MS = 10_000L
+    private const val PAYLOAD_RESPONSE_GRACE_MS = 1_500L
     private const val SPLIT_SEND_DELAY_MS = 700L
 }

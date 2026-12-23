@@ -6,14 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,9 +33,11 @@ private val BAR_MAX_WIDTH = 480.dp
 private val PILL_HEIGHT = 56.dp
 
 /**
- * The BaseTunnel connect bar: the live status line above a full-width blue
+ * The BaseTunnel connect bar: the live status line above a full-width orange
  * "Connect" pill with the rocket icon, like the poster. Tapping the status line
  * tests the current server; tapping the pill starts/stops the tunnel.
+ *
+ * The call site anchors the bar above the bottom navigation bar via its modifier.
  */
 @Composable
 fun MainBottomBar(
@@ -52,7 +51,6 @@ fun MainBottomBar(
         modifier = modifier
             .widthIn(max = BAR_MAX_WIDTH)
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
