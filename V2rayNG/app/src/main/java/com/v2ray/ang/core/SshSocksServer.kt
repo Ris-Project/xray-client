@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.random.Random
 
 /**
  * Minimal SOCKS5 server that bridges every request through an SSH session as
@@ -124,7 +125,7 @@ class SshSocksServer(
 
             when (request[1].toInt()) {
                 CMD_CONNECT -> {
-                    val channel = openDirectChannel(target.first, target.second)
+                    val channel = openChannelWithDnsFallback(target.first, target.second)
                     if (channel == null) {
                         reply(output, REPLY_CONNECTION_REFUSED, "", 0)
                         return
@@ -263,7 +264,207 @@ class SshSocksServer(
         return buf
     }
 
-    // ── direct-tcpip bridging ────────────────────────────────────────────────────
+    // ── direct-tcpip bridging ─────────────────────────────────────────────────────────────
+
+    /** Resolved IPs of hostnames whose server-side lookup failed, with their fetch time. */
+    private val resolvedHosts = ConcurrentHashMap<String, Pair<InetAddress, Long>>()
+
+    /**
+     * Opens the forwarding channel for a CONNECT target, with the tunnel-app DNS
+     * resilience that free SSH boxes need: many of them (dropbear on a shared box,
+     * reached over a websocket bug) cannot resolve every hostname reliably - the same
+     * name can fail repeatedly and then work again. A channel-open failure therefore
+     * never goes straight back to the app as "refused":
+     *
+     * 1. the hostname goes to the SSH server as-is (its own view of DNS),
+     * 2. on failure the name is resolved on the device (the VPN service is excluded
+     *    from its own tunnel, so this uses the carrier's resolver directly),
+     * 3. when the carrier's DNS is also hijacked/unreachable, one DNS-over-TCP query
+     *    rides a direct-tcpip channel to 1.1.1.1 (numeric target - always connectable)
+     *    and the channel opens to the resolved address instead.
+     *
+     * Successful answers are cached briefly, so real browsing (hundreds of connects)
+     * does not pay the fallback price every time.
+     */
+    private fun openChannelWithDnsFallback(host: String, port: Int): ChannelDirectTCPIP? {
+        val direct = openDirectChannel(host, port)
+        if (direct != null) return direct
+        if (isIpLiteral(host)) return null
+
+        val address = resolvedHost(host) ?: return null
+        val channel = openDirectChannel(address.hostAddress ?: "", port)
+        if (channel != null) {
+            ConnectionLogManager.log(
+                "SSH: server tak bisa buka $host:$port, dipakai IP $address dari resolusi alternatif"
+            )
+        }
+        return channel
+    }
+
+    /** True when [host] is already a numeric IPv4/IPv6 address (no DNS to fall back for). */
+    private fun isIpLiteral(host: String): Boolean =
+        host.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}")) || host.contains(":")
+
+    /**
+     * Resolves [host] through the two fallback resolvers, in order: the device's own
+     * DNS (direct via the underlying carrier network) and DNS-over-SSH to 1.1.1.1.
+     * Results are cached for [RESOLVED_HOST_TTL_MS].
+     */
+    private fun resolvedHost(host: String): InetAddress? {
+        val cached = resolvedHosts[host]
+        if (cached != null && System.currentTimeMillis() - cached.second < RESOLVED_HOST_TTL_MS) {
+            return cached.first
+        }
+
+        resolveOnDevice(host)?.let { address ->
+            resolvedHosts[host] = address to System.currentTimeMillis()
+            LogUtil.i(AppConfig.TAG, "SshSocksServer: $host resolved on device to $address")
+            return address
+        }
+
+        resolveOverSsh(host)?.let { address ->
+            resolvedHosts[host] = address to System.currentTimeMillis()
+            ConnectionLogManager.log("SSH: DNS resolusi $host via tunnel = $address")
+            return address
+        }
+
+        LogUtil.w(AppConfig.TAG, "SshSocksServer: every resolver failed for $host")
+        return null
+    }
+
+    /** Device-side resolver; the service process is excluded from its own VPN, so this asks the underlying carrier network directly. */
+    private fun resolveOnDevice(host: String): InetAddress? = try {
+        InetAddress.getAllByName(host).firstOrNull()
+    } catch (e: Exception) {
+        LogUtil.d(AppConfig.TAG, "SshSocksServer: device DNS failed for $host: ${e.message}")
+        null
+    }
+
+    /**
+     * DNS-over-TCP query for the A records of [host] through a direct-tcpip channel to
+     * 1.1.1.1:53. The target is a numeric IP, so this keeps working even when the SSH
+     * server cannot resolve a single name (the reason this fallback exists at all).
+     */
+    private fun resolveOverSsh(host: String): InetAddress? {
+        if (host.isEmpty() || host.contains("/")) return null
+        val query = buildDnsQuery(host)
+        var channel: ChannelDirectTCPIP? = null
+        return try {
+            channel = openDirectChannel(DNS_FALLBACK_RESOLVER, DNS_PORT) ?: return null
+            val output = channel.getOutputStream()
+            val input = channel.getInputStream()
+            channel.soTimeout = DNS_QUERY_TIMEOUT_MS.toInt()
+            output.write(query.size.let { size ->
+                byteArrayOf(((size shr 8) and 0xFF).toByte(), (size and 0xFF).toByte())
+            })
+            output.write(query)
+            output.flush()
+
+            val header = readFully(input, 2) ?: return null
+            val responseLen = ((header[0].toInt() and 0xFF) shl 8) or (header[1].toInt() and 0xFF)
+            if (responseLen <= 0 || responseLen > MAX_DNS_RESPONSE_BYTES) return null
+            val response = readFully(input, responseLen) ?: return null
+            parseFirstARecord(response, host)
+        } catch (e: Exception) {
+            LogUtil.d(AppConfig.TAG, "SshSocksServer: DNS-over-SSH failed for $host: ${e.message}")
+            null
+        } finally {
+            try {
+                channel?.disconnect()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** Builds a minimal recursive A-query for [host] with a random transaction id. */
+    private fun buildDnsQuery(host: String): ByteArray {
+        val txId = Random.nextInt(0, 0x10000)
+        val out = java.io.ByteArrayOutputStream()
+        out.write(
+            byteArrayOf(
+                ((txId shr 8) and 0xFF).toByte(), (txId and 0xFF).toByte(),
+                0x01, 0x00, // recursion desired
+                0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // one question
+            )
+        )
+        host.split(".").filter { it.isNotEmpty() }.forEach { label ->
+            val bytes = label.toByteArray(Charsets.ISO_8859_1)
+            out.write(bytes.size)
+            out.write(bytes)
+        }
+        out.write(0)
+        out.write(byteArrayOf(0x00, 0x01, 0x00, 0x01)) // type A, class IN
+        return out.toByteArray()
+    }
+
+    /** Fully reads [length] bytes or null on EOF/timeout. */
+    private fun readFully(input: InputStream, length: Int): ByteArray? {
+        if (length <= 0) return ByteArray(0)
+        val buf = ByteArray(length)
+        var read = 0
+        while (read < length) {
+            val n = try {
+                input.read(buf, read, length - read)
+            } catch (_: Exception) {
+                return null
+            }
+            if (n < 0) return null
+            read += n
+        }
+        return buf
+    }
+
+    /**
+     * Walks the DNS response and returns the first A-record address. Name fields are
+     * skipped properly (labels + compression pointers), so CNAME chains in the answer
+     * section cannot derail the walk.
+     */
+    private fun parseFirstARecord(response: ByteArray, host: String): InetAddress? {
+        if (response.size < 12) return null
+        val rcode = response[3].toInt() and 0x0F
+        if (rcode != 0) return null
+        val anCount = ((response[6].toInt() and 0xFF) shl 8) or (response[7].toInt() and 0xFF)
+        if (anCount <= 0) return null
+
+        var pos = skipDnsName(response, 12) + 4 // skip question name + qtype/qclass
+
+        repeat(anCount) {
+            pos = skipDnsName(response, pos)
+            if (pos + 10 > response.size) return null
+            val type = ((response[pos].toInt() and 0xFF) shl 8) or (response[pos + 1].toInt() and 0xFF)
+            val rdLength = ((response[pos + 8].toInt() and 0xFF) shl 8) or (response[pos + 9].toInt() and 0xFF)
+            val rdStart = pos + 10
+            if (rdStart + rdLength > response.size) return null
+            if (type == 1 && rdLength == 4) { // A record
+                return InetAddress.getByAddress(host, response.sliceArray(rdStart until rdStart + 4))
+            }
+            pos = rdStart + rdLength
+        }
+        return null
+    }
+
+    /** Skips a (possibly compression-pointed) DNS name; returns the offset behind it. */
+    private fun skipDnsName(data: ByteArray, start: Int): Int {
+        var pos = start
+        var jumped = false
+        var end = -1
+        var guard = 0
+        while (guard++ < 64) {
+            if (pos >= data.size) return end.coerceAtLeast(pos)
+            val len = data[pos].toInt() and 0xFF
+            if (len == 0) {
+                return if (jumped) end else pos + 1
+            }
+            if (len and 0xC0 == 0xC0) {
+                if (!jumped) end = pos + 2
+                pos = ((len and 0x3F) shl 8) or (data[pos + 1].toInt() and 0xFF)
+                jumped = true
+                continue
+            }
+            pos += 1 + len
+        }
+        return end.coerceAtLeast(pos)
+    }
 
     private fun openDirectChannel(host: String, port: Int): ChannelDirectTCPIP? {
         val session = sessionProvider()
@@ -507,6 +708,8 @@ class SshSocksServer(
         private const val ATYP_DOMAIN = 0x03
         private const val ATYP_IPV6 = 0x04
         private const val DNS_PORT = 53
+        private const val DNS_FALLBACK_RESOLVER = "1.1.1.1"
+        private const val RESOLVED_HOST_TTL_MS = 60_000L
         private const val PUMP_BUFFER_SIZE = 16384
         private const val UDP_BUFFER_SIZE = 65536
         private const val MAX_DNS_RESPONSE_BYTES = 65535

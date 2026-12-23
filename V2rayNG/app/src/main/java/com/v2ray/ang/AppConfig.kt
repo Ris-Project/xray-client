@@ -172,6 +172,17 @@ object AppConfig {
     const val ADMIN_SSH_PAYLOAD_URL = "$GITHUB_RAW_URL/Ris-Project/xray-client/main/configs/gratispayload.txt"
     const val ADMIN_SUB_FORCE_UPDATE_THROTTLE_MS = 10 * 60 * 1000L
 
+    /**
+     * The user's own group ("Config Saya"): every config the user adds by hand
+     * (Tambah Config SSH, clipboard/file import) lands here. It is a subscription
+     * entry with no URL and disabled, so no update job ever exists for it and no
+     * subscription refresh can replace its profile index - the complaint "config
+     * saya hilang setelah update" came exactly from manual profiles being saved
+     * inside an admin subscription group and then replaced by its next update.
+     */
+    const val USER_CONFIG_SUB_ID = "user-config-miliksaya"
+    const val USER_CONFIG_SUB_REMARKS = "Config Saya"
+
     /** Cached SSH payload/proxy assets (fetched by the UI process, read by the daemon). */
     const val CACHE_SSH_PROXY_TEXT = "cache_ssh_proxy_text"
     const val CACHE_SSH_PAYLOAD_TEXT = "cache_ssh_payload_text"

@@ -35,6 +35,17 @@ import java.net.URI
 
 object AngConfigManager {
 
+    /**
+     * True when the currently selected profile is an SSH tunnel profile. Safe from any
+     * process (MMKV multiprocess read of the selection + profile), so subscription
+     * updates can decide to ride the SSH tunnel's SOCKS port without talking to the
+     * daemon process.
+     */
+    private fun isSelectedProfileSsh(): Boolean {
+        val guid = MmkvManager.getSelectServer() ?: return false
+        return MmkvManager.decodeServerConfig(guid)?.configType == EConfigType.SSH
+    }
+
     private data class ParsedProfile(
         val profile: ProfileItem,
         val rawConfig: String? = null,
@@ -548,23 +559,51 @@ object AngConfigManager {
                 )
             }
 
-            var configText = try {
-                val httpPort = SettingsManager.getHttpPort()
-                HttpUtil.getUrlContentWithUserAgent(
-                    UrlContentRequest(
-                        url = url,
-                        userAgent = userAgent,
-                        requestHeaders = requestHeaders,
-                        timeout = 15000,
-                        httpPort = httpPort,
-                        proxyUsername = proxyUsername,
-                        proxyPassword = proxyPassword
-                    ),
-                    captureUsageInfo
-                )
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.ANG_PACKAGE, "Update subscription: proxy not ready or other error", e)
-                ""
+            var configText = ""
+            // SSH profile selected: fetch through the tunnel's own SOCKS port first.
+            // The app's process is excluded from the VPN, so a plain fetch uses the
+            // raw carrier - which is usually exactly what the tunnel exists to bypass.
+            // Riding the working tunnel makes "Update Config" actually bring the
+            // admin's newest configs while connected.
+            if (isSelectedProfileSsh()) {
+                configText = try {
+                    HttpUtil.getUrlContentWithUserAgent(
+                        UrlContentRequest(
+                            url = url,
+                            userAgent = userAgent,
+                            requestHeaders = requestHeaders,
+                            timeout = 15000,
+                            socksPort = SettingsManager.getSocksPort(),
+                        ),
+                        captureUsageInfo
+                    )
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.ANG_PACKAGE, "Update subscription: SSH tunnel SOCKS fetch failed", e)
+                    ""
+                }
+                if (configText.isNotEmpty()) {
+                    LogUtil.i(AppConfig.TAG, "Update subscription: fetched via SSH tunnel SOCKS (${configText.length} chars)")
+                }
+            }
+            if (configText.isEmpty()) {
+                configText = try {
+                    val httpPort = SettingsManager.getHttpPort()
+                    HttpUtil.getUrlContentWithUserAgent(
+                        UrlContentRequest(
+                            url = url,
+                            userAgent = userAgent,
+                            requestHeaders = requestHeaders,
+                            timeout = 15000,
+                            httpPort = httpPort,
+                            proxyUsername = proxyUsername,
+                            proxyPassword = proxyPassword
+                        ),
+                        captureUsageInfo
+                    )
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.ANG_PACKAGE, "Update subscription: proxy not ready or other error", e)
+                    ""
+                }
             }
             if (configText.isEmpty()) {
                 configText = try {

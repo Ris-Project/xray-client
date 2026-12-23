@@ -125,9 +125,21 @@ Selain config otomatis dari admin, sekarang ada editor **Tambah Config SSH** (me
 | Payload | payload ala HTTP Custom dengan placeholder `[crlf] [cr] [lf] [ua] [split] [host] [port] [user] [pass] [proxy] [proxyport] [ssl]` | kosong = SSH langsung (mode 0) |
 | Bug / Proxy | `host:port` edge tempat payload dikirim | kosong = langsung ke host SSH |
 
+- Config buatan sendiri **selalu masuk grup "Config Saya"** dan **tidak pernah dihapus oleh Update Config** (versi lama menyimpannya di grup langganan admin sehingga ter-replace saat update - itu sebabnya "config hilang/tidak nambah").
 - Port `443` otomatis TLS dulu (SNI dari host payload), sama dengan mode SSL/TLS HTTP Custom; marker `[ssl]` memaksa TLS di port lain.
 - Kalau bug tidak bisa membuka tunnel, aplikasi otomatis mencoba bug global lalu langsung ke host SSH.
 - Catatan penting: **akun harus akun SSH asli yang valid di server**. Popup "Akun SSH ditolak server" berarti tunnel berfungsi tetapi user/password ditolak server — ganti akun di editor ini atau di `configs/gratisssh.txt` (tanpa build ulang APK).
+
+
+## Perbaikan "Masih Gak Bisa Internetan" (v2.7.12)
+
+Diagnosis live di server SSH gratis (dropbear di balik bug websocket) menemukan akar masalah datanya: **DNS di sisi server flaky** - nama yang sama bisa gagal 12/12 ("Connect failed") lalu normal lagi, jadi login SSH sukses tetapi semua koneksi data (tes koneksi gstatic, browsing) mati. Perbaikan di aplikasi:
+
+1. **Fallback DNS di jembatan SOCKS**: kalau server gagal membuka channel ke sebuah hostname, aplikasi mencoba resolusi di perangkat (carrier) lalu DNS-over-SSH ke 1.1.1.1 (target IP, selalu bisa dibuka) dan meneruskan ke IP hasil resolusi - sama seperti trik dns2socks milik HTTP Custom. Hasilnya di-cache 60 detik.
+2. **Redial otomatis**: kalau login OK tetapi tes koneksi gagal dua URL, sesi SSH diputus dan dial ulang (bug/edge berikutnya dirotasi), maksimal 1x per menit.
+3. **Update Config lewat tunnel**: saat profil SSH aktif, update langganan diambil **lewat port SOCKS tunnel** dulu (proses aplikasi di luar VPN, internet carrier mentahnya sering diblok), sehingga "Update Config" benar-benar mendapat config terbaru admin.
+4. **Auto-heal config basi**: begitu tes koneksi SSH pertama sukses, aplikasi otomatis menarik config admin terbaru - HP yang macet di akun lama sembuh sendiri.
+5. Config "XL Edukasi Konek (Bug CF)" (:443, payload ganda via bug Cloudflare) kembali tersedia sebagai jalur kedua yang teruji buka tunnel + bawa data.
 
 ## Update Aplikasi Otomatis
 

@@ -114,7 +114,7 @@ object HttpUtil {
      */
     fun getUrlContent(request: UrlContentRequest): String? {
         val url = request.url?.toHttpUrlOrNull() ?: return null
-        val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
+        val client = buildOkHttpClient(request.timeout, request.httpPort, request.socksPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
         val requestBuilder = Request.Builder()
             .url(url)
             .get()
@@ -161,7 +161,7 @@ object HttpUtil {
 
         while (redirects++ < maxRedirects) {
             if (currentUrl == null) continue
-            val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = false)
+            val client = buildOkHttpClient(request.timeout, request.httpPort, request.socksPort, request.proxyUsername, request.proxyPassword, followRedirects = false)
             val finalUserAgent = if (request.userAgent.isNullOrBlank()) {
                 "BaseTunnel/${BuildConfig.VERSION_NAME}"
             } else {
@@ -240,6 +240,7 @@ object HttpUtil {
     private fun buildOkHttpClient(
         timeout: Int,
         httpPort: Int,
+        socksPort: Int = 0,
         proxyUsername: String?,
         proxyPassword: String?,
         followRedirects: Boolean
@@ -250,19 +251,26 @@ object HttpUtil {
             .followRedirects(followRedirects)
             .followSslRedirects(followRedirects)
 
-        if (httpPort != 0) {
-            builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(LOOPBACK, httpPort)))
-            if (!proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
-                builder.proxyAuthenticator { _, response ->
-                    if (response.request.header("Proxy-Authorization") != null) {
-                        null
-                    } else {
-                        response.request.newBuilder()
-                            .header("Proxy-Authorization", Credentials.basic(proxyUsername, proxyPassword))
-                            .build()
+        when {
+            httpPort != 0 -> {
+                builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(LOOPBACK, httpPort)))
+                if (!proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
+                    builder.proxyAuthenticator { _, response ->
+                        if (response.request.header("Proxy-Authorization") != null) {
+                            null
+                        } else {
+                            response.request.newBuilder()
+                                .header("Proxy-Authorization", Credentials.basic(proxyUsername, proxyPassword))
+                                .build()
+                        }
                     }
                 }
             }
+
+            // The SSH tunnel's SOCKS inbound: subscription/config fetches ride the
+            // tunnel while an SSH profile is connected, because the app's own process
+            // is excluded from the VPN and the carrier often blocks it entirely.
+            socksPort != 0 -> builder.proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(LOOPBACK, socksPort)))
         }
 
         return builder.build()
@@ -292,7 +300,7 @@ object HttpUtil {
         targetFile: File
     ): Boolean {
         val url = request.url ?: return false
-        val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
+        val client = buildOkHttpClient(request.timeout, request.httpPort, request.socksPort, request.proxyUsername, request.proxyPassword, followRedirects = true)
         val requestBuilder = Request.Builder()
             .url(url)
             .get()

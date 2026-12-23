@@ -227,9 +227,28 @@ open class MainActivity : HelperBaseComponentActivity() {
                 putExtra("createConfigType", createConfigType)
             }
         }.apply {
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
+            // Manual profiles land in the user's own "Config Saya" group (or the
+            // selected user-created group). A profile saved inside an admin
+            // subscription group gets wiped by that subscription's next update (its
+            // profile index is replaced wholesale) - that was the "config hilang /
+            // tidak nambah setelah update" bug.
+            putExtra("subscriptionId", manualImportDestination())
         }
         profileEditorLauncher.launch(intent)
+    }
+
+    /** Same rule as MainViewModel.manualImportGroupId: admin groups never receive manual profiles. */
+    private fun manualImportDestination(): String {
+        val selected = mainViewModel.uiState.value.selectedGroupId.orEmpty()
+        return if (selected.isEmpty() ||
+            selected == AppConfig.USER_CONFIG_SUB_ID ||
+            selected == AppConfig.ADMIN_CONFIG_SUB_ID ||
+            selected == AppConfig.ADMIN_SSH_CONFIG_SUB_ID
+        ) {
+            AppConfig.USER_CONFIG_SUB_ID
+        } else {
+            selected
+        }
     }
 
     private fun importConfigLocal() {

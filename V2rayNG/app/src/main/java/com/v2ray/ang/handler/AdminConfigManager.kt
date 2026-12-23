@@ -13,11 +13,11 @@ import com.v2ray.ang.util.LogUtil
  * The admin (RiswanTSM) only edits configs/gratisv2ray.txt (v2ray links) and
  * configs/gratisssh.txt (SSH accounts) in the repository. On every app start the app
  * makes sure the built-in subscriptions exist and auto-update them; the subscription
- * engine replaces removed/changed configs (old ones deleted). Users never need to
- * import configs manually and cannot add any config of their own.
+ * engine replaces removed/changed configs (old ones deleted).
  *
  * - "Config Gratis V2Ray" (Admin RiswanTSM) <- configs/gratisv2ray.txt
  * - "Config Gratis SSH" (Admin RiswanTSM)   <- configs/gratisssh.txt
+ * - "Config Saya"                            <- the user's own profiles (no URL, never updated)
  * - The legacy "Config Premium" method is fully retired (premium.txt deleted from the
  *   repo): it is removed on start if an old install still has it.
  */
@@ -48,8 +48,30 @@ object AdminConfigManager {
         builtinSubscriptions.forEach { builtin ->
             created = ensureSubscription(builtin) || created
         }
+        ensureUserConfigSubscription()
         removeLegacyPremiumSubscription()
         return created
+    }
+
+    /**
+     * Makes sure the user's own "Config Saya" group exists. It has no URL and is
+     * disabled, so no update job is scheduled for it and no subscription refresh can
+     * ever replace its profile index - manual profiles survive every update.
+     * Safe to call repeatedly (idempotent).
+     */
+    private fun ensureUserConfigSubscription() {
+        if (MmkvManager.decodeSubscription(AppConfig.USER_CONFIG_SUB_ID) == null) {
+            val item = SubscriptionItem(
+                remarks = AppConfig.USER_CONFIG_SUB_REMARKS,
+                url = "",
+                enabled = false,
+                autoUpdate = false,
+                updateInterval = AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES,
+                lastUpdated = -1,
+            )
+            MmkvManager.encodeSubscription(AppConfig.USER_CONFIG_SUB_ID, item)
+            LogUtil.i(AppConfig.TAG, "AdminConfigManager: user group '${AppConfig.USER_CONFIG_SUB_REMARKS}' created")
+        }
     }
 
     /**

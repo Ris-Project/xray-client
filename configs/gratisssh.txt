@@ -49,6 +49,7 @@
 # baris-baris di bawah. App otomatis mengambil file ini saat start
 # (subscription auto-update), jadi ganti akun TANPA build ulang APK.
 # ------------------------------------------------------------------
+hyper.sunekvpn.cc.cd:443@sunek-fzztoreg:ireng#XL Edukasi Konek (Bug CF) | HEAD / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf] | 104.18.106.64:80
 hyper.sunekvpn.cc.cd:80@sunek-fzztoreg:ireng#XL Edukasi Konek | GET / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==[crlf]Sec-WebSocket-Version: 13[crlf][crlf]
 hyper.sunekvpn.cc.cd:80@sunek-fzztoreg:ireng#XL Edukasi Jabar | GET / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==[crlf]Sec-WebSocket-Version: 13[crlf][crlf]
 hyper.sunekvpn.cc.cd:80@sunek-fzztoreg:ireng#XL Edukasi Jatim | GET / HTTP/1.1[crlf]Host: io.ruangguru.com[crlf]Upgrade: websocket[crlf]Connection: Upgrade[crlf]Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==[crlf]Sec-WebSocket-Version: 13[crlf][crlf]

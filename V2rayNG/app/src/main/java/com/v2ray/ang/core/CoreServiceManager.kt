@@ -21,6 +21,8 @@ import com.v2ray.ang.enums.BrowserDialerMode
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isNotNullEmpty
+import com.v2ray.ang.handler.AdminConfigManager
+import com.v2ray.ang.handler.AdminSshAssetsManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.SettingsManager
@@ -48,6 +50,7 @@ import libv2ray.CoreController
 import libv2ray.ProcessFinder
 import java.lang.ref.SoftReference
 import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicBoolean
 
 object CoreServiceManager {
 
@@ -58,6 +61,9 @@ object CoreServiceManager {
     private var browserDialer: IDialerService? = null
     private var networkMonitor: NetworkMonitor? = null
     private val connectionTestScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** Fires the stale-config auto-heal once per service run, after the SSH data path first proves healthy. */
+    private val sshAutoUpdateFired = AtomicBoolean(false)
 
     @Volatile
     private var isReloading = false
@@ -494,8 +500,20 @@ object CoreServiceManager {
             }
             if (time >= 0L) {
                 ConnectionLogManager.ok("Tes koneksi: $time ms")
+                if (sshMode && sshAutoUpdateFired.compareAndSet(false, true)) {
+                    // The data path just proved healthy: pull the admin's latest config
+                    // list now, through the working tunnel if the carrier blocks it. A
+                    // phone stuck on a dead old account heals itself this way.
+                    AdminConfigManager.forceUpdateIfStale()
+                    AdminSshAssetsManager.refreshIfStale()
+                }
             } else {
                 ConnectionLogManager.error("Tes koneksi gagal: ${errorStr.ifBlank { "unknown" }}")
+                if (sshMode) {
+                    // Login OK but no traffic moves: drop the session and dial again
+                    // (next attempt rotates to the next bug/edge), like HTTP Custom.
+                    SshTunnelManager.reportDataPathFailure()
+                }
             }
 
             ensureActive()

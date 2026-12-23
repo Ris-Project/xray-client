@@ -394,7 +394,9 @@ class MainViewModel(
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
             MainAction.SortByTestResults -> sortByTestResultsAsync()
-            MainAction.UpdateSubscriptions -> updateSubscriptionsOnly(uiState.value.selectedGroupId.ifEmpty { null })
+            MainAction.UpdateSubscriptions -> updateSubscriptionsOnly(
+                uiState.value.selectedGroupId.takeIf { it in adminOwnedGroupIds }
+            )
             MainAction.ExportAll -> exportAllAsync()
             is MainAction.SelectGroup -> subscriptionIdChanged(action.groupId)
             is MainAction.SelectServer -> updateSelectedGuid(action.guid)
@@ -663,12 +665,31 @@ class MainViewModel(
         }
     }
 
+    /**
+     * Destination group for profiles the user creates themselves (Tambah Config,
+     * clipboard/file import). Admin subscription groups are owned by the admin files:
+     * their profile index is replaced wholesale on every update, so a manual profile
+     * saved there gets deleted at the next refresh (the "config saya hilang / tidak
+     * nambah" bug). Manual profiles therefore land in the user's own "Config Saya"
+     * group, which no update can touch; a user-created custom group is kept as target.
+     */
+    private val adminOwnedGroupIds = setOf(AppConfig.ADMIN_CONFIG_SUB_ID, AppConfig.ADMIN_SSH_CONFIG_SUB_ID)
+
+    private fun manualImportGroupId(): String {
+        val selected = uiState.value.selectedGroupId
+        return if (selected.isEmpty() || selected == AppConfig.USER_CONFIG_SUB_ID || selected in adminOwnedGroupIds) {
+            AppConfig.USER_CONFIG_SUB_ID
+        } else {
+            selected
+        }
+    }
+
     private fun importBatchConfig(configText: String) {
         launchLoading {
             withContext(ioDispatcher) {
                 try {
                     val (count, countSub) = importBatchConfigFromText(
-                        configText, uiState.value.selectedGroupId, true
+                        configText, manualImportGroupId(), true
                     )
                     when {
                         count > 0 -> {
@@ -1150,11 +1171,17 @@ class MainViewModel(
     }
 
     private fun getSubscriptions(): List<SubscriptionCache> {
-        // Configs are admin-managed: only the two built-in admin subscriptions
-        // ("Config Gratis V2Ray" and "Config Gratis SSH") are displayed, one tab each.
-        // No "All" group, no user subscriptions, nothing named "Default".
+        // Configs are admin-managed: the two built-in admin subscriptions
+        // ("Config Gratis V2Ray" and "Config Gratis SSH") are displayed, one tab each,
+        // plus the user's own "Config Saya" group that manual profiles land in and
+        // that no subscription update can replace. No "All" group, no other user
+        // subscriptions, nothing named "Default".
         return MmkvManager.decodeSubscriptions()
-            .filter { it.guid == AppConfig.ADMIN_CONFIG_SUB_ID || it.guid == AppConfig.ADMIN_SSH_CONFIG_SUB_ID }
+            .filter {
+                it.guid == AppConfig.ADMIN_CONFIG_SUB_ID ||
+                        it.guid == AppConfig.ADMIN_SSH_CONFIG_SUB_ID ||
+                        it.guid == AppConfig.USER_CONFIG_SUB_ID
+            }
     }
 
     private fun getServerGuidList(groupId: String): List<String> =

@@ -189,6 +189,31 @@ object SshTunnelManager {
 
     fun getTotalDownlink(): Long = downlinkCounter.get()
 
+    /** Last time a dead data path forced a redial, so one broken target cannot reconnect-storm. */
+    @Volatile
+    private var lastDataPathResetAt = 0L
+
+    /**
+     * Called when the tunnel is up and authenticated but the data path proves dead
+     * (every connection-test URL failed). Free-SSH websocket edges sometimes answer
+     * the handshake and even the login, then choke on the forwarded traffic. HTTP
+     * Custom behaves the same way here: drop the session and dial again, which also
+     * rotates to the next bug/edge in the list. Throttled so a permanently broken
+     * network cannot churn the server.
+     */
+    fun reportDataPathFailure() {
+        if (!running.get()) return
+        val now = System.currentTimeMillis()
+        if (now - lastDataPathResetAt < DATA_PATH_RESET_THROTTLE_MS) return
+        lastDataPathResetAt = now
+        LogUtil.w(AppConfig.TAG, "SshTunnelManager: data path dead while session is up - forcing redial")
+        ConnectionLogManager.warn("SSH: jalur data mati meski login OK, dial ulang tunnel ...")
+        try {
+            currentSession?.disconnect()
+        } catch (_: Exception) {
+        }
+    }
+
     /**
      * Measures the HTTP delay of [url] through the tunnel's own SOCKS port, mirroring
      * what the core's measureDelay reports for Xray profiles (TLS handled by OkHttp).
@@ -855,4 +880,5 @@ object SshTunnelManager {
     private const val TLS_HANDSHAKE_TIMEOUT_MS = 10_000
     private const val PAYLOAD_SSL_MARKER = "[ssl]"
     private const val EDGE_BAN_MS = 10 * 60_000L
+    private const val DATA_PATH_RESET_THROTTLE_MS = 60_000L
 }
