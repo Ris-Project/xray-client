@@ -283,6 +283,14 @@ object SshTunnelManager {
                         "SshTunnelManager: SSH session up (attempt #${attempt + 1}, ${profile.server}:${profile.serverPort})"
                     )
                     ConnectionLogManager.ok("SSH: koneksi berhasil - login ${profile.username.orEmpty().ifEmpty { SSH_DEFAULT_USER }} OK (${profile.server}:${profile.serverPort})")
+                    // HTTP Custom style proof of connection: the server's SSH version
+                    // banner appears in the log the moment the session is up ("kalo
+                    // konek langsung muncul banner SSH"), e.g. SSH-2.0-OpenSSH_8.9p1.
+                    val sshBanner = runCatching { session.serverVersion }.getOrNull()?.trim().orEmpty()
+                    ConnectionLogManager.ok(
+                        if (sshBanner.isNotEmpty()) "Banner SSH: $sshBanner"
+                        else "Banner SSH: tidak terbaca dari server"
+                    )
                     if (firstAttempt) {
                         firstConnectError = null
                         firstConnect.countDown()

@@ -59,9 +59,9 @@ class MainImportMenuTest {
 
     @Test
     fun userOwnedConfigKeepsEditAndDelete() {
-        // The user's own profiles (grup "Config Saya", manual import, "Tambah Config")
-        // must stay editable and deletable even under the config lock - the whole point
-        // of the group, and the fix for "hapus config saya".
+        // Profiles that are not owned by an admin subscription (old "Config Saya"
+        // leftovers, ungrouped imports) stay editable and deletable even under the
+        // config lock; admin subscription profiles stay locked.
         assertTrue(isUserOwnedConfig(profile(AppConfig.USER_CONFIG_SUB_ID)))
         assertTrue(isUserOwnedConfig(profile("")))
         assertFalse(isUserOwnedConfig(profile(AppConfig.ADMIN_CONFIG_SUB_ID)))

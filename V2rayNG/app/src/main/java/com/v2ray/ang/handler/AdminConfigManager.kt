@@ -17,7 +17,8 @@ import com.v2ray.ang.util.LogUtil
  *
  * - "Config Gratis V2Ray" (Admin RiswanTSM) <- configs/gratisv2ray.txt
  * - "Config Gratis SSH" (Admin RiswanTSM)   <- configs/gratisssh.txt
- * - "Config Saya"                            <- the user's own profiles (no URL, never updated)
+ * - The legacy "Config Saya" (user's own manual profiles) is deleted on start: the
+ *   manual config add UI no longer exists.
  * - The legacy "Config Premium" method is fully retired (premium.txt deleted from the
  *   repo): it is removed on start if an old install still has it.
  */
@@ -48,30 +49,25 @@ object AdminConfigManager {
         builtinSubscriptions.forEach { builtin ->
             created = ensureSubscription(builtin) || created
         }
-        ensureUserConfigSubscription()
+        removeUserConfigGroup()
         removeLegacyPremiumSubscription()
         return created
     }
 
     /**
-     * Makes sure the user's own "Config Saya" group exists. It has no URL and is
-     * disabled, so no update job is scheduled for it and no subscription refresh can
-     * ever replace its profile index - manual profiles survive every update.
+     * The user's own "Config Saya" group was retired: no manual config add exists
+     * anymore, so the group (and every profile inside it, plus leftover ungrouped
+     * profiles) is deleted on start. Removing the subscription also clears the
+     * selected-server key when it pointed at one of those profiles.
      * Safe to call repeatedly (idempotent).
      */
-    private fun ensureUserConfigSubscription() {
-        if (MmkvManager.decodeSubscription(AppConfig.USER_CONFIG_SUB_ID) == null) {
-            val item = SubscriptionItem(
-                remarks = AppConfig.USER_CONFIG_SUB_REMARKS,
-                url = "",
-                enabled = false,
-                autoUpdate = false,
-                updateInterval = AppConfig.SUBSCRIPTION_MIN_INTERVAL_MINUTES,
-                lastUpdated = -1,
-            )
-            MmkvManager.encodeSubscription(AppConfig.USER_CONFIG_SUB_ID, item)
-            LogUtil.i(AppConfig.TAG, "AdminConfigManager: user group '${AppConfig.USER_CONFIG_SUB_REMARKS}' created")
+    private fun removeUserConfigGroup() {
+        if (MmkvManager.decodeSubscription(AppConfig.USER_CONFIG_SUB_ID) != null) {
+            MmkvManager.removeSubscription(AppConfig.USER_CONFIG_SUB_ID)
+            LogUtil.i(AppConfig.TAG, "AdminConfigManager: user group '${AppConfig.USER_CONFIG_SUB_REMARKS}' removed with all its profiles")
         }
+        // Leftover ungrouped profiles (empty subId, never shown in any group tab) go too.
+        MmkvManager.removeServerViaSubid(AppConfig.DEFAULT_SUBSCRIPTION_ID)
     }
 
     /**

@@ -670,12 +670,14 @@ class MainViewModel(
     }
 
     /**
-     * Destination group for profiles the user creates themselves (Tambah Config,
-     * clipboard/file import). Admin subscription groups are owned by the admin files:
-     * their profile index is replaced wholesale on every update, so a manual profile
-     * saved there gets deleted at the next refresh (the "config saya hilang / tidak
-     * nambah" bug). Manual profiles therefore land in the user's own "Config Saya"
-     * group, which no update can touch; a user-created custom group is kept as target.
+     * Destination group for profiles the user creates themselves. The manual config
+     * add UI was removed (configs come only from the admin subscriptions), but the
+     * URL-scheme import path can still create user profiles, and admin subscription
+     * groups must never receive them: their profile index is replaced wholesale on
+     * every update, so a profile saved there gets deleted at the next refresh (the
+     * "config saya hilang / tidak nambah" bug). They land in the user's own legacy
+     * "Config Saya" group, which no update can touch; a user-created custom group is
+     * kept as target.
      */
     private val adminOwnedGroupIds = setOf(AppConfig.ADMIN_CONFIG_SUB_ID, AppConfig.ADMIN_SSH_CONFIG_SUB_ID)
 
@@ -1193,16 +1195,14 @@ class MainViewModel(
     }
 
     private fun getSubscriptions(): List<SubscriptionCache> {
-        // Configs are admin-managed: the two built-in admin subscriptions
-        // ("Config Gratis V2Ray" and "Config Gratis SSH") are displayed, one tab each,
-        // plus the user's own "Config Saya" group that manual profiles land in and
-        // that no subscription update can replace. No "All" group, no other user
-        // subscriptions, nothing named "Default".
+        // Configs are admin-managed: only the two built-in admin subscriptions
+        // ("Config Gratis V2Ray" and "Config Gratis SSH") are displayed, one tab each.
+        // The old "Config Saya" group is gone (deleted on start by AdminConfigManager):
+        // there is no manual config add anymore.
         return MmkvManager.decodeSubscriptions()
             .filter {
                 it.guid == AppConfig.ADMIN_CONFIG_SUB_ID ||
-                        it.guid == AppConfig.ADMIN_SSH_CONFIG_SUB_ID ||
-                        it.guid == AppConfig.USER_CONFIG_SUB_ID
+                        it.guid == AppConfig.ADMIN_SSH_CONFIG_SUB_ID
             }
     }
 

@@ -131,6 +131,12 @@ Selain config otomatis dari admin, sekarang ada editor **Tambah Config SSH** (me
 - Catatan penting: **akun harus akun SSH asli yang valid di server**. Popup "Akun SSH ditolak server" berarti tunnel berfungsi tetapi user/password ditolak server — ganti akun di editor ini atau di `configs/gratisssh.txt` (tanpa build ulang APK).
 
 
+## Perbaikan v2.7.14 (Banner SSH + Tanpa Config Manual)
+
+1. **Banner SSH muncul begitu konek**: segera setelah login SSH sukses, log menampilkan **"Banner SSH: SSH-2.0-..."** dari server - bukti nyata koneksi terbuka, sama seperti debug mode HTTP Custom ("kalo konek langsung muncul banner SSH").
+2. **Tab "Config Saya" dihapus**: grup config buatan user beserta seluruh isinya dihapus otomatis saat aplikasi start. Config hanya datang dari langganan admin (Config Gratis V2Ray / Config Gratis SSH).
+3. **Tidak ada lagi Tambah Config manual**: menu import manual (SSH/VMess/QR/clipboard/file) dihilangkan dari aplikasi. Semua config dikelola otomatis oleh langganan admin.
+
 ## Perbaikan v2.7.13 (Log "Terhubung" + Hapus Config Sendiri)
 
 1. **Log kini bilang "Koneksi terhubung (nama config)"** begitu tes koneksi pertama sukses - sebelumnya hanya muncul "Tes koneksi: X ms", dan baris "Koneksi diputus" dari sesi sebelumnya membuat koneksi sukses kelihatan seperti gagal.

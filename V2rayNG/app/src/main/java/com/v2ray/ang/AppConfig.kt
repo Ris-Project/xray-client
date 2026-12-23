@@ -173,12 +173,10 @@ object AppConfig {
     const val ADMIN_SUB_FORCE_UPDATE_THROTTLE_MS = 10 * 60 * 1000L
 
     /**
-     * The user's own group ("Config Saya"): every config the user adds by hand
-     * (Tambah Config SSH, clipboard/file import) lands here. It is a subscription
-     * entry with no URL and disabled, so no update job ever exists for it and no
-     * subscription refresh can replace its profile index - the complaint "config
-     * saya hilang setelah update" came exactly from manual profiles being saved
-     * inside an admin subscription group and then replaced by its next update.
+     * The legacy user's own group ("Config Saya"): where configs the user added by
+     * hand used to land. The manual config add UI was removed, and AdminConfigManager
+     * now deletes this group (and its profiles) on every app start; the id remains
+     * only to recognize and purge old installs' leftovers.
      */
     const val USER_CONFIG_SUB_ID = "user-config-miliksaya"
     const val USER_CONFIG_SUB_REMARKS = "Config Saya"

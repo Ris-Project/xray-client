@@ -46,7 +46,6 @@ import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
-import com.v2ray.ang.ui.mobile.main.component.ImportMenuAction
 import com.v2ray.ang.ui.mobile.main.component.MainMoreMenuAction
 import com.v2ray.ang.ui.tv.compose.DpadHorizontalDirection
 import com.v2ray.ang.ui.tv.compose.TvIconButton
@@ -204,17 +203,15 @@ internal fun TvMainTopBar(
                                     onSearchOpen, moveDownModifier.dpadOrderedFocusNavigation(focus, focusOrder), focus
                                 )
 
-                                TvToolbarAction.Add -> MenuButton(
-                                    painterResource(R.drawable.ic_add_24dp), stringResource(R.string.menu_item_add_config), focus
-                                ) { close ->
-                                    ImportMenuAction.entries.forEach { item -> TvMenuItem(item.labelRes) { close(); onAction(item.action) } }
-                                }
-
                                 TvToolbarAction.Restart -> TvIconButton(
                                     painterResource(R.drawable.ic_restore_24dp), stringResource(R.string.title_service_restart),
                                     { onAction(MainAction.RestartService) },
                                     moveDownModifier.dpadOrderedFocusNavigation(focus, focusOrder), focus
                                 )
+
+                                // "Add" (manual config import) was removed: configs are
+                                // filled automatically by the admin subscriptions.
+                                TvToolbarAction.Add -> Unit
 
                                 TvToolbarAction.More -> MenuButton(
                                     painterResource(R.drawable.ic_more_vert_24dp), stringResource(R.string.action_more), focus
