@@ -22,6 +22,8 @@
 #   [ua]        = user-agent Chrome Android
 #   [crlf]      = \r\n   |   [cr] = \r   |   [lf] = \n
 #   [split]     = payload dikirim dua tahap (jeda dulu, baru lanjut)
+#   [ssl]       = paksa koneksi TLS/SSL (mode SSL/TLS ala HTTP Custom); tanpa
+#                 marker ini, port 443 otomatis TLS dan port 80 tetap HTTP biasa
 #
 # Baris yang diawali tanda '#' adalah komentar dan diabaikan aplikasi.
 # ------------------------------------------------------------------

@@ -35,6 +35,9 @@
 #   [host]=host akun SSH, [port], [user], [pass], [proxy], [proxyport],
 #   [ua], [crlf], [cr], [lf], dan [split] (payload dikirim dua tahap;
 #   tahap berikutnya tidak dikirim kalau tunnel sudah terbuka).
+# - Mode SSL/TLS ala HTTP Custom: bug/proxy di port 443 otomatis TLS dulu
+#   (SNI diambil dari Host payload), koneksi langsung ke host SSH port 443
+#   juga TLS. Tambahkan [ssl] di payload untuk memaksa TLS di port lain.
 # - Baris yang diawali tanda '#' adalah komentar dan diabaikan aplikasi.
 # ------------------------------------------------------------------
 sgg1.seni-sanggar.my.id:443@cutee:123#XL Edukasi Konek | HEAD / HTTP/1.1[crlf]Host: edu.ruangguru.com[crlf][crlf]PATCH / HTTP/1.1[crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf][split]HTTP/ 1[crlf][crlf] | 104.18.106.64:80

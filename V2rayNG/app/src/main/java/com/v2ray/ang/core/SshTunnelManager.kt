@@ -402,10 +402,15 @@ object SshTunnelManager {
                 LogUtil.i(AppConfig.TAG, "SshTunnelManager: TCP connecting to edge $host:$port ...")
                 socket.connect(InetSocketAddress(host, port), SOCKET_CONNECT_TIMEOUT_MS)
                 LogUtil.i(AppConfig.TAG, "SshTunnelManager: TCP connected to edge $host:$port")
-                if (injectPayload(socket) == EdgeOutcome.REJECTED) {
+                val parts = resolveParts()
+                var live: Socket = socket
+                if (needsTls(port)) {
+                    live = wrapTls(socket, sniHostFor(host, parts))
+                }
+                if (injectPayload(live, parts) == EdgeOutcome.REJECTED) {
                     throw IOException("edge $host:$port answered like a web server, not a tunnel")
                 }
-                return socket
+                return live
             } catch (e: IOException) {
                 closeQuietly(socket)
                 throw e
@@ -415,8 +420,85 @@ object SshTunnelManager {
             }
         }
 
+        /** SSL/TLS mode (HTTP Custom's "SSL/TLS" checkbox): every 443 edge speaks TLS first, and an [ssl] marker in the payload forces it too. */
+        private fun needsTls(port: Int): Boolean =
+            port == TLS_PORT || rawPayload?.contains(PAYLOAD_SSL_MARKER, ignoreCase = true) == true
+
+        /** SNI for the TLS handshake: the connect host, or - when it is a bare IP (bug lists are mostly IPs) - the payload's first Host header. */
+        private fun sniHostFor(host: String, parts: List<ByteArray>): String {
+            val isIp = host.matches(Regex("\\d{1,3}(\\.\\d{1,3}){3}"))
+            if (!isIp) return host
+            val firstHost = parts.asSequence()
+                .map { it.toString(Charsets.ISO_8859_1) }
+                .mapNotNull { Regex("(?im)^Host:\\s*(\\S+?)(:\\d+)?\\s*$").find(it)?.groupValues?.get(1) }
+                .firstOrNull()
+            return firstHost ?: host
+        }
+
         /**
-         * Sends the payload ([split] parts one by one) and decides from the HTTP responses
+         * Wraps the just-connected TCP socket in TLS with the given SNI. Certificates are
+         * not verified - tunnel bugs present arbitrary certificates, and the SSH transport
+         * on top is the layer that actually authenticates and encrypts the tunnel traffic
+         * (same trust model as HTTP Custom's SSL/TLS mode).
+         */
+        private fun wrapTls(socket: Socket, sniHost: String): Socket {
+            try {
+                LogUtil.i(AppConfig.TAG, "SshTunnelManager: TLS handshake starting (SNI $sniHost) ...")
+                socket.soTimeout = TLS_HANDSHAKE_TIMEOUT_MS
+                val context = javax.net.ssl.SSLContext.getInstance("TLS")
+                context.init(
+                    null,
+                    arrayOf<javax.net.ssl.TrustManager>(
+                        object : javax.net.ssl.X509TrustManager {
+                            override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
+                            override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>, authType: String) {}
+                            override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = arrayOf()
+                        }
+                    ),
+                    null,
+                )
+                val ssl = context.socketFactory.createSocket(
+                    socket,
+                    socket.inetAddress?.hostAddress ?: sniHost,
+                    socket.port,
+                    true,
+                ) as javax.net.ssl.SSLSocket
+                val params = ssl.sslParameters
+                params.serverNames = listOf(javax.net.ssl.SNIHostName(sniHost))
+                params.endpointIdentificationAlgorithm = null
+                ssl.sslParameters = params
+                ssl.startHandshake()
+                ssl.soTimeout = 0
+                LogUtil.i(
+                    AppConfig.TAG,
+                    "SshTunnelManager: TLS handshake OK (SNI $sniHost, ${ssl.session.protocol} ${ssl.session.cipherSuite})"
+                )
+                return ssl
+            } catch (e: Exception) {
+                throw IOException("TLS handshake with $sniHost failed: ${e.message ?: e.javaClass.simpleName}", e)
+            }
+        }
+
+        /** Resolves the payload once per edge attempt so the SNI pick and the injection share the same parts. */
+        private fun resolveParts(): List<ByteArray> {
+            val payload = rawPayload ?: return emptyList()
+            return try {
+                AdminSshAssetsManager.resolvePayloadParts(
+                    raw = payload,
+                    host = sshHost,
+                    port = sshPort,
+                    user = sshUser,
+                    pass = sshPass,
+                    proxy = proxy,
+                )
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "SshTunnelManager: payload resolve failed: ${e.message}")
+                throw IOException("payload resolve failed: ${e.message ?: e.javaClass.simpleName}", e)
+            }
+        }
+
+        /**
+         * Sends the resolved payload ([split] parts one by one) and decides from the HTTP responses
          * whether the tunnel opened. Tunnel-app payloads chain several requests behind one
          * another (bug host request first, websocket upgrade second), so the edge answers
          * several responses in a row: every web answer (301 redirect, 400/403 page, ...) is
@@ -433,21 +515,8 @@ object SshTunnelManager {
          * edge that never answers at all (sslh probe waiting for the SSH banner) is
          * accepted after the grace window without sending further payload parts.
          */
-        private fun injectPayload(socket: Socket): EdgeOutcome {
-            val payload = rawPayload ?: return EdgeOutcome.SILENT
-            val parts = try {
-                AdminSshAssetsManager.resolvePayloadParts(
-                    raw = payload,
-                    host = sshHost,
-                    port = sshPort,
-                    user = sshUser,
-                    pass = sshPass,
-                    proxy = proxy,
-                )
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "SshTunnelManager: payload resolve failed: ${e.message}")
-                return EdgeOutcome.REJECTED
-            }
+        private fun injectPayload(socket: Socket, parts: List<ByteArray>): EdgeOutcome {
+            if (parts.isEmpty()) return EdgeOutcome.SILENT
 
             val input = socket.getInputStream()
             val output = socket.getOutputStream()
@@ -666,4 +735,7 @@ object SshTunnelManager {
     private const val PAYLOAD_NEXT_RESPONSE_GRACE_MS = 3_000L
     private const val SPLIT_SEND_DELAY_MS = 700L
     private const val STRIP_HEADER_LIMIT = 16_384
+    private const val TLS_PORT = 443
+    private const val TLS_HANDSHAKE_TIMEOUT_MS = 10_000
+    private const val PAYLOAD_SSL_MARKER = "[ssl]"
 }

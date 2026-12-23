@@ -128,6 +128,9 @@ object AdminSshAssetsManager {
                 .replace("[crlf]", "\r\n", ignoreCase = true)
                 .replace("[cr]", "\r", ignoreCase = true)
                 .replace("[lf]", "\n", ignoreCase = true)
+                // The [ssl] marker only toggles TLS mode in the tunnel handshake and must
+                // never reach the HTTP stream itself.
+                .replace("[ssl]", "", ignoreCase = true)
             resolved.toByteArray(Charsets.ISO_8859_1)
         }
     }
