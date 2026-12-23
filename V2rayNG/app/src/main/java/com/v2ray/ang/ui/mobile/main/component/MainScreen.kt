@@ -490,7 +490,7 @@ fun MainScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(8.dp))
-                                                    .clickable { onSearchToggle(true) }
+                                                    .clickable { showSearch = true }
                                                     .padding(horizontal = 6.dp, vertical = 2.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
