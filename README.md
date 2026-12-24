@@ -131,6 +131,13 @@ Selain config otomatis dari admin, sekarang ada editor **Tambah Config SSH** (me
 - Catatan penting: **akun harus akun SSH asli yang valid di server**. Popup "Akun SSH ditolak server" berarti tunnel berfungsi tetapi user/password ditolak server — ganti akun di editor ini atau di `configs/gratisssh.txt` (tanpa build ulang APK).
 
 
+## Perbaikan v2.7.24 (ILFIX JB Tidak Bisa Konek — Sertifikat SSL Server Berubah)
+
+1. **Akar masalah ditemukan lewat tes Xray-core asli**: server ILFIX JB (`free.wstore.biz.id`) kini memakai sertifikat SSL yang **hanya valid untuk `free.wstore.biz.id`**, sedangkan config lama memaksa SNI bug `vplay.iflix.com`. Verifikasi TLS aktif (`insecure=0`) membuat handshake gagal di setiap percobaan konek — log Xray: `x509: certificate is valid for free.wstore.biz.id, not vplay.iflix.com`. Akibatnya V2Ray ILFIX JB tidak pernah bisa terhubung, di XL maupun jaringan lain (server sendiri hidup: TLS + WebSocket `/vmess` menjawab `101 Switching Protocols`).
+2. **Config ILFIX JB diperbaiki** di [`configs/gratisv2ray.txt`](configs/gratisv2ray.txt): SNI bug `vplay.iflix.com` tetap dipertahankan agar jalur bug XL tetap berfungsi, dengan tambahan `insecure=1` supaya ketidakcocokan sertifikat tidak lagi memblokir koneksi. Diuji end-to-end lewat Xray-core: TLS (SNI bug) → WebSocket `/vmess` → auth VMess → tes `https://www.gstatic.com/generate_204` = **HTTP 204 ±0,4 detik**, keluar lewat IP server.
+3. **Config cadangan "ILFIX JB 2 (Cadangan)"** ditambahkan: SNI/host langsung `free.wstore.biz.id` dengan sertifikat valid (`insecure=0`) sebagai jalur kedua yang aman bila jalur bug macet.
+4. Perbaikan sampai ke HP pengguna **otomatis lewat Update Config** (engine langganan mengganti profil lama) — tidak perlu update APK untuk config-nya. Bump versi APK hanya sebagai rilis rutin v2.7.24 (build 797).
+
 ## Perbaikan v2.7.15 (SSH Benar-Benar Internetan - Bug SOCKS Ditemukan)
 
 1. **Bug fatal di jembatan SOCKS SSH diperbaiki**: server SOCKS5 lokal (jembatan antara VPN dan tunnel SSH) membaca header request SOCKS5 hanya 3 byte, lalu mengakses byte ke-4 (ATYP) sehingga **crash di SETIAP koneksi** dan menutup socket tanpa jawaban. Akibatnya: banner muncul, login OK, tapi "Tes koneksi gagal: Connection reset" dan sesi dial ulang terus ("sesi terputus") - tidak ada data yang pernah lewat.
