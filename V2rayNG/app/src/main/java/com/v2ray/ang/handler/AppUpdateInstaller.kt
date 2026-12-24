@@ -14,6 +14,7 @@ import com.v2ray.ang.extension.toast
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.util.LogUtil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -28,15 +29,22 @@ object AppUpdateInstaller {
 
     /**
      * Downloads [downloadUrl] in background and opens the system installer.
+     * Retries twice on failure: release assets sit on GitHub CDN, which carrier
+     * networks (XL/Telkomsel) frequently stall mid-transfer.
      * Must be called from a coroutine (network on IO).
      */
     suspend fun downloadAndInstall(context: Context, downloadUrl: String) = withContext(Dispatchers.IO) {
         context.toast(R.string.update_downloading)
         val target = File(context.cacheDir, APK_NAME)
-        val ok = HttpUtil.downloadToFile(
-            UrlContentRequest(url = downloadUrl, timeout = 600_000),
-            target
-        )
+        var ok = false
+        for (attempt in 1..3) {
+            if (downloadToFile(downloadUrl, target)) {
+                ok = true
+                break
+            }
+            LogUtil.w(AppConfig.TAG, "AppUpdateInstaller: download attempt $attempt failed for $downloadUrl")
+            if (attempt < 3) delay(3000L)
+        }
         if (!ok || target.length() <= 0L) {
             LogUtil.e(AppConfig.TAG, "AppUpdateInstaller: download failed for $downloadUrl")
             withContext(Dispatchers.Main) { context.toast(R.string.update_download_failed) }
@@ -48,6 +56,13 @@ object AppUpdateInstaller {
         }
         true
     }
+
+    /** Single download attempt, never leaves a partial file behind. */
+    private suspend fun downloadToFile(downloadUrl: String, target: File): Boolean =
+        HttpUtil.downloadToFile(
+            UrlContentRequest(url = downloadUrl, timeout = 600_000),
+            target
+        )
 
     /**
      * Opens the system installer for [apk]. Requests the "install unknown apps"

@@ -131,6 +131,13 @@ Selain config otomatis dari admin, sekarang ada editor **Tambah Config SSH** (me
 - Catatan penting: **akun harus akun SSH asli yang valid di server**. Popup "Akun SSH ditolak server" berarti tunnel berfungsi tetapi user/password ditolak server — ganti akun di editor ini atau di `configs/gratisssh.txt` (tanpa build ulang APK).
 
 
+## Perbaikan v2.7.25 (Install APK Gagal "Paket Tampaknya Tidak Valid" — Download Korup)
+
+1. **Akar masalah**: APK di GitHub 100% valid (CRC utuh, sertifikat stabil sama untuk semua build — diverifikasi dari isi APK), tetapi download lewat jaringan XL sering **berhenti di tengah jalan**. Browser/DownloadManager Android **mengalokasikan ukuran file penuh sejak awal**, jadi file yang kelihatan "35 MB utuh" di File Manager bisa berisi data yang belum selesai — Android menolaknya dengan pesan *"Aplikasi tidak diinstal karena paket tampaknya tidak valid"*. Adanya file `.pending-xxxx-BaseTunnel_...apk` di folder Download adalah tanda download masih berjalan/belum selesai.
+2. **Update Aplikasi dalam aplikasi kini memverifikasi ukuran unduhan** terhadap `Content-Length` server: file yang terpotong otomatis dibuang dan diulang (maks. 3 percobaan, jeda 3 detik), jadi tidak pernah lagi menyerahkan APK setengah jadi ke installer.
+3. **File download yang gagal dibuang otomatis** (termasuk file config/langganan yang terpotong) supaya tidak ada file korup yang tersimpan.
+4. File `.pending-...apk` di folder Download boleh dihapus dengan aman; install APK harus menunggu download benar-benar selesai (ukuran persis sesuai daftar release).
+
 ## Perbaikan v2.7.24 (ILFIX JB Tidak Bisa Konek — Sertifikat SSL Server Berubah)
 
 1. **Akar masalah ditemukan lewat tes Xray-core asli**: server ILFIX JB (`free.wstore.biz.id`) kini memakai sertifikat SSL yang **hanya valid untuk `free.wstore.biz.id`**, sedangkan config lama memaksa SNI bug `vplay.iflix.com`. Verifikasi TLS aktif (`insecure=0`) membuat handshake gagal di setiap percobaan konek — log Xray: `x509: certificate is valid for free.wstore.biz.id, not vplay.iflix.com`. Akibatnya V2Ray ILFIX JB tidak pernah bisa terhubung, di XL maupun jaringan lain (server sendiri hidup: TLS + WebSocket `/vmess` menjawab `101 Switching Protocols`).

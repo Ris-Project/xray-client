@@ -316,15 +316,26 @@ object HttpUtil {
                     return false
                 }
                 val body = response.body ?: return false
+                val expectedLength = body.contentLength()
                 body.byteStream().use { input ->
                     targetFile.outputStream().use { output ->
                         input.copyTo(output)
                     }
                 }
+                // A stream that ends "cleanly" early still produces a truncated file
+                // (e.g. flaky carrier networks). Browsers preallocate the full size, so
+                // the broken file looks complete and later installs fail as an
+                // "invalid package". Verify the written size against Content-Length.
+                if (expectedLength > 0L && targetFile.length() != expectedLength) {
+                    LogUtil.w(AppConfig.TAG, "Truncated download: got ${targetFile.length()} of $expectedLength bytes, url=$url")
+                    targetFile.delete()
+                    return false
+                }
                 true
             }
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to download file: $url", e)
+            targetFile.delete()
             false
         }
     }
